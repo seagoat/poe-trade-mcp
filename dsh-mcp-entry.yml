@@ -1,0 +1,18 @@
+# ── PoE1 国服 网页市集 MCP（poe-trade-mcp）─────────────────────────────────
+# 本地 stdio MCP：查询/搜索/询价 poe.game.qq.com，凭证走 session.txt（POESESSID）。
+# 项目位置：E:\worksrc\poe-trade-mcp    自测：node test/mcp-smoke.mjs
+# 工具名形如 mcp__poe_trade__search。修改本段后需重启 dsh web 生效。
+- insert:
+    - id: mcp-poe-trade
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: poe_trade
+        transport: stdio
+        command: 'C:\Program Files\nodejs\node.exe'
+        args:
+          - 'E:\worksrc\poe-trade-mcp\src\index.mjs'
+        cwd: 'E:\worksrc\poe-trade-mcp'
+        failOnStartupError: true
+        # price_check 受市集限流影响，单次可能要排队十几秒。
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000

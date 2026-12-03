@@ -1,0 +1,382 @@
+{
+  "server": "poe-trade-mcp",
+  "protocolVersion": "2025-11-25",
+  "generatedAt": "2026-12-02T10:10:43.714Z",
+  "toolCount": 8,
+  "tools": [
+    {
+      "name": "fetch",
+      "title": "Fetch trade listings by id",
+      "description": "Fetch up to 10 listings by their result id (hashes from a search). Useful to refresh prices or read full mods.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Result ids/hashes from search"
+          },
+          "queryId": {
+            "description": "Query id the ids came from (needed for price context)",
+            "type": "string"
+          },
+          "includeMods": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "find_item",
+      "title": "Look up item base types and categories",
+      "description": "Look up item type names (基底) and category ids used by the trade filters, from the CN item catalog.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Item or base type text, e.g. \"细剑\" or \"灵绣细剑\""
+          },
+          "group": {
+            "description": "Restrict to an item group, e.g. weapon / armour / accessory / gem",
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "find_stat",
+      "title": "Resolve mod text to trade stat ids",
+      "description": "Fuzzy-search the trade stat catalog (Chinese mod text) and return candidate stat ids with their type (explicit/pseudo/implicit/...). Use before building a stat filter by hand.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Mod text, e.g. \"最大生命\" or \"+25 最大生命\""
+          },
+          "type": {
+            "description": "Restrict to explicit/pseudo/implicit/crafted/...",
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "price_check",
+      "title": "Price-check an item from its clipboard text",
+      "description": "Given item text (Ctrl+C in game, or a PoB <Item> block), parse the mods, search comparable listings and summarise prices per currency. Degrades gracefully from exact mods to base-type-only matching.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "itemText": {
+            "type": "string",
+            "description": "Item text copied in game (must contain 物品类别/稀有度 lines)"
+          },
+          "league": {
+            "type": "string"
+          },
+          "minMatches": {
+            "description": "Stop degrading once a tier returns this many listings (default 3)",
+            "type": "number"
+          },
+          "maxListings": {
+            "description": "Listings to price against (default 20, max 40)",
+            "type": "number"
+          },
+          "sampleSize": {
+            "description": "How many sample listings to include (default 5)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "itemText"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "reference",
+      "title": "Reference data: filters, categories, query DSL",
+      "description": "Always-current reference for building trade queries: filter group ids and their enum options, item category ids, stat group names, the query JSON shape, and worked examples. Read this instead of guessing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "filters",
+              "categories",
+              "stat-groups",
+              "query-dsl",
+              "item-groups",
+              "workflow"
+            ],
+            "description": "Which reference to return"
+          },
+          "group": {
+            "description": "Limit topic=\"filters\" to one group id, e.g. trade_filters or misc_filters",
+            "type": "string"
+          },
+          "search": {
+            "description": "Filter ids/labels containing this text (topic=\"filters\")",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "search",
+      "title": "Search the PoE trade market",
+      "description": "Search poe.game.qq.com trade. Accepts a trade URL/hash, a raw trade query object, or a shorthand (name/type/category/rarity/stats/filters/price/ilvl/corrupted/links). Returns compact listings with prices, sellers and whisper text. Results are fetched (not just id lists), so one call is enough.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "league": {
+            "description": "League id, e.g. S31赛季. Defaults to the current league.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Trade search URL or its base64 code",
+            "type": "string"
+          },
+          "query": {
+            "description": "Raw trade API query object",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "name": {
+            "description": "Item name (unique name, or a map name)",
+            "type": "string"
+          },
+          "type": {
+            "description": "Base type or item type, e.g. 灵绣细剑",
+            "type": "string"
+          },
+          "term": {
+            "description": "Free text (matches name/type/blurb)",
+            "type": "string"
+          },
+          "category": {
+            "description": "Category id, e.g. weapon.one — see reference(\"categories\")",
+            "type": "string"
+          },
+          "rarity": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "magic",
+              "rare",
+              "unique",
+              "nonunique",
+              "uniquefoil"
+            ]
+          },
+          "status": {
+            "description": "online = seller online; securable = buyout only",
+            "type": "string",
+            "enum": [
+              "online",
+              "any",
+              "securable"
+            ]
+          },
+          "stats": {
+            "description": "Mod filters, all must match",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "description": "Trade stat id, e.g. explicit.stat_3299347043",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "Mod text in Chinese; resolved to an id when id is absent",
+                  "type": "string"
+                },
+                "min": {
+                  "description": "Minimum value",
+                  "type": "number"
+                },
+                "max": {
+                  "description": "Maximum value",
+                  "type": "number"
+                },
+                "value": {
+                  "description": "Exact value for boolean/option stats",
+                  "type": "number"
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "statGroups": {
+            "description": "Advanced {and|or|not|count: [...]} stat groups",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "filters": {
+            "description": "Raw filter groups: {trade:{price:{max:10}}, type:{rarity:{option:\"unique\"}}, misc:{ilvl:{min:80}}}",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "price": {
+            "description": "Shorthand for trade_filters.price; currency = chaos|divine|exalted|...",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string"
+              }
+            }
+          },
+          "ilvl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                }
+              }
+            ]
+          },
+          "corrupted": {
+            "type": "boolean"
+          },
+          "links": {
+            "description": "Minimum links, e.g. 6 for a six-link",
+            "type": "number"
+          },
+          "sort": {
+            "description": "price (default) or listed_time",
+            "type": "string"
+          },
+          "limit": {
+            "description": "How many listings to return (1-40, default 10)",
+            "type": "number"
+          },
+          "includeMods": {
+            "description": "Include each item's mod list in the output",
+            "type": "boolean"
+          },
+          "showQuery": {
+            "description": "Echo the effective trade query JSON",
+            "type": "boolean"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "status",
+      "title": "Server status, leagues and session check",
+      "description": "Report the configured realm, league list, catalog freshness, rate-limit budget and whether the stored POESESSID still works. Use action=\"refresh-catalog\" after a game patch, action=\"verify\" to test the session.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "show",
+              "refresh-catalog",
+              "verify"
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "trade_url",
+      "title": "Decode or encode a trade search URL",
+      "description": "Decode a poe.game.qq.com trade URL (or its base64 code) into the trade query JSON, or encode a query back into a shareable URL. Use decode to understand a search someone pasted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "decode",
+              "encode"
+            ]
+          },
+          "url": {
+            "description": "For decode: full URL or code",
+            "type": "string"
+          },
+          "query": {
+            "description": "For encode: trade query object",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "league": {
+            "description": "For encode: league id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    }
+  ]
+}

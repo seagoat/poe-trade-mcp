@@ -1,0 +1,19 @@
+{
+  "_comment": "复制为 config.json 即可覆盖默认值（config.json 存在时优先于代码内默认）。",
+  "baseUrl": "https://poe.game.qq.com",
+  "realm": "pc",
+  "league": null,
+  "sessionFiles": [
+    "E:/worksrc/PathOfBuildingCommunity/_bdanalysis/poe1_cn/session.txt",
+    "E:/worksrc/PathOfBuildingCommunity/_bdanalysis/cookie.txt"
+  ],
+  "catalogTtlHours": 24,
+  "searchCacheTtlMs": 300000,
+  "fetchCacheTtlMs": 180000,
+  "requestTimeoutMs": 25000,
+  "rateLimitHeadroom": 1,
+  "defaultRateLimits": { "Account": [[3, 5]], "Ip": [[8, 10], [15, 60]] },
+  "maxRateLimitWaitMs": 45000,
+  "shareRateLimitAcrossProcesses": true,
+  "_international": "国际服把 baseUrl 改成 https://www.pathofexile.com，凭证可留空，status 可用 online。"
+}
