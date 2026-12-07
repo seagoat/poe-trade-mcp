@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Local MCP server for Path of Exile 1 web trade (Tencent CN / international)",
-  "main": "src/index.mjs",
+  "main": "release/dist/index.mjs",
   "bin": {
-    "poe-trade-mcp": "src/index.mjs"
+    "poe-trade-mcp": "release/dist/index.mjs",
+    "poe-appraisal-mcp": "release/dist/appraisal.mjs"
   },
   "scripts": {
     "start": "node src/index.mjs",
@@ -23,6 +24,15 @@
     "@modelcontextprotocol/server": "^2.2.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.2.0"
+    "@modelcontextprotocol/client": "^2.2.0",
+    "esbuild": "^0.25.0"
+  },
+  "files": [
+    "release"
+  ],
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

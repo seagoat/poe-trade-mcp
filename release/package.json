@@ -1,0 +1,17 @@
+{
+  "name": "poe-trade-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server for Path of Exile 1 web trade (Tencent CN / international)",
+  "type": "module",
+  "main": "release/dist/index.mjs",
+  "bin": {
+    "poe-trade-mcp": "release/dist/index.mjs"
+  },
+  "files": [
+    "release"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}
