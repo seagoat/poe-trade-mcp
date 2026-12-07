@@ -1,7 +1,7 @@
 // Parsing of in-game clipboard item text (Ctrl+C) and PoB <Item> text.
 // Chinese and English clients are both understood because the key names are
 // matched in either language.
-import { firstNumber, stripMarkup } from './util.mjs';
+import { firstNumber, stripMarkup } from '../src/util.mjs';
 
 const RARITY = {
   普通: 'normal',
@@ -168,6 +168,14 @@ export function parseItemText(text) {
       if (kv) {
         if (/^(需求|Requirements?)$/i.test(kv.key)) {
           inRequirements = true;
+          // PoE2 writes requirements inline: "需求: 等级 65, 力量 30"
+          if (kv.value) {
+            const pairs = /(等级|Level|力量|Str(?:ength)?|敏捷|Dex(?:terity)?|智慧|Int(?:elligence)?)\s*[:：]?\s*(\d+)/gi;
+            let match;
+            while ((match = pairs.exec(kv.value)) !== null) {
+              result.requirements[match[1]] = Number(match[2]);
+            }
+          }
           continue;
         }
         if (inRequirements && REQUIREMENT_KEYS.test(kv.key)) {

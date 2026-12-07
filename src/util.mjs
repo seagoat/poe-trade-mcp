@@ -52,8 +52,11 @@ function normalizeWidth(text) {
 /**
  * Normalise a stat template or a rolled mod line so both sides compare equal.
  *
- * "＋25 最大生命"      -> "+# 最大生命"
- * "+# 最大生命"         -> "+# 最大生命"
+ * PoE2 templates omit the leading sign ("# 生命上限") while the item line keeps
+ * it ("+55 生命上限"), so a leading "+" is dropped on both sides.
+ *
+ * "＋25 最大生命"      -> "# 最大生命"
+ * "+# 最大生命"         -> "# 最大生命"
  * "增加 45% 火焰伤害"   -> "增加 #% 火焰伤害"
  * "附加 (5-11) 基础物理伤害" -> "附加 # 基础物理伤害"
  */
@@ -62,6 +65,7 @@ export function normalizeStatText(text) {
   let s = text === null || text === undefined ? '' : String(text).replace(/\r/g, '');
   s = normalizeWidth(s);
   s = s.replace(/\s+/g, ' ').trim();
+  s = s.replace(/^\+\s*/, '');
   // Ranges such as (20-30) or ( 5 - 11 ) collapse to a single placeholder.
   s = s.replace(/\(\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*\)/g, '#');
   // Remaining rolled numbers become the same placeholder used by templates.

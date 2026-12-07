@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRADE_URL =
   'https://poe.game.qq.com/trade/search/S31%E8%B5%9B%E5%AD%A3/H4sIAAAAAAAACqtWKi5JLCktVrKqVsovKMnMz1OyUkrMq1Sq1QHLFCtZRVcrlVQWpILFU5R0lNIyc0pSi0ASsbWxtQADy6BQQQAAAA';
+const POE2_URL =
+  'https://poe.game.qq.com/trade2/search/poe2/%E5%91%A8%E5%B9%B4%E5%BA%86%E5%B7%85%E5%B3%B0%E6%8C%91%E6%88%98/H4sIAAAAAAAACpWQzWrEMAyE30XnUCTLsmW_SllKmrqtIU3CxukPwe9edruH0m5gc9Xom2Fmhbm0ZZkhrjBOJY8DRJhTtxzbxz5Bbc76DPF-hfI1JYjQjctQoIHn3Jd0_JHyE0RIn1Ofu1zuTsgDGUtMyggNvLf9kk4Rb3mA6GptriLGiLWKLHo7I4EIRXAHQmJFRdmEa8zh743OPpfyHym_vN7Qno1XYueD_Z1xoSNvLiAoqlaC34UxkjgX0Mm-tOCtJU82wJaxCeRE0cvWhzFMJI6RNz2CM8YrBoX_41rEWg_1G2Zzt1OHAgAA';
 
 const transport = new StdioClientTransport({
   command: process.execPath,
@@ -81,40 +83,30 @@ try {
     if (!fetched.listings?.length) throw new Error('fetch returned nothing for a known listing id');
   }
 
-  const price = await call('price_check', {
-    itemText: [
-      '物品类别: 单手剑',
-      '稀有度: 稀有',
-      '毁灭之刺',
-      '宝饰细剑',
-      '--------',
-      '物理伤害: 32-61',
-      '暴击几率: 6.50%',
-      '每秒攻击次数: 1.60',
-      '--------',
-      '需求:',
-      '等级 68',
-      '敏捷 121',
-      '--------',
-      '物品等级: 83',
-      '--------',
-      '增加 91% 物理伤害',
-      '附加 5 - 11 基础物理伤害',
-      '+32% 全域暴击伤害加成',
-      '+25% 火焰抗性',
-      '--------',
-      '已腐化'
-    ].join('\n'),
-    maxListings: 10,
-    sampleSize: 3
+  console.log('\n----- PoE2 -----');
+  const poe2Status = await call('status', { game: 'poe2' });
+  show('status poe2', {
+    game: poe2Status.game,
+    league: poe2Status.league,
+    availableGames: poe2Status.availableGames,
+    counts: poe2Status.catalog?.counts
   });
-  show('price_check', {
-    item: price.item,
-    matchedStats: price.matchedStats,
-    attempted: price.attempted,
-    prices: price.prices,
-    note: price.note
+
+  const poe2Url = await call('trade_url', { action: 'decode', url: POE2_URL });
+  show('trade_url decode (poe2)', { game: poe2Url.game, league: poe2Url.league, summary: poe2Url.summary });
+
+  const poe2Item = await call('find_item', { game: 'poe2', text: '皮革背心' });
+  show('find_item poe2 皮革背心', poe2Item.results.slice(0, 3));
+
+  const poe2Search = await call('search', { game: 'poe2', rarity: 'rare', status: 'any', limit: 3 });
+  show('search poe2 rare', {
+    game: poe2Search.game,
+    total: poe2Search.total,
+    returned: poe2Search.returned,
+    url: poe2Search.url,
+    first: poe2Search.listings?.[0]
   });
+  if (!poe2Search.listings?.length) throw new Error('poe2 search returned no listings');
 
   console.log('\nOK: all tools responded');
 } finally {

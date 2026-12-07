@@ -43,21 +43,26 @@ async function selftest({ verify }) {
     const cfg = loadConfig();
     out.baseUrl = cfg.baseUrl;
     out.sessionFiles = cfg.sessionFiles;
-    const catalog = await ensureCatalog(cfg);
-    out.league = await catalog.currentLeague();
-    out.catalog = catalog.status();
-    const client = getClient(cfg);
+    const client = getClient(cfg, cfg.defaultGame);
     const session = await client.session.resolve();
     out.session = { present: Boolean(session.value), source: session.source || null };
+
+    out.games = {};
+    for (const id of Object.keys(cfg.games)) {
+      const catalog = await ensureCatalog(cfg, { game: id });
+      out.games[id] = { league: await catalog.currentLeague(), catalog: catalog.status() };
+    }
+
     if (verify) {
+      const game = cfg.defaultGame;
       try {
-        const payload = await client.search(out.league, {
+        const payload = await client.search(out.games[game].league, {
           query: { status: { option: 'any' }, stats: [] },
           sort: { price: 'asc' }
         });
-        out.verify = { ok: true, total: payload?.total ?? null };
+        out.verify = { game, ok: true, total: payload?.total ?? null };
       } catch (error) {
-        out.verify = { ok: false, error: `${error.name}: ${error.message}` };
+        out.verify = { game, ok: false, error: `${error.name}: ${error.message}` };
       }
     }
     out.ok = !verify || out.verify.ok;

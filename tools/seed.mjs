@@ -11,8 +11,10 @@ const source =
   'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/poe1_cn/data/probe/trade-catalog';
 
 const cfg = loadConfig();
-const copied = seedFromDirectory(cfg, source);
+const game = process.argv[3] || cfg.defaultGame;
+const copied = seedFromDirectory(cfg, source, game);
 console.log(`seed source: ${source}`);
+console.log(`game: ${game}`);
 console.log(copied.length ? `copied: ${copied.join(', ')}` : 'nothing copied (cache already populated)');
-console.log(`cache dir: ${path.join(cfg.cacheDir, 'catalog')}`);
+console.log(`cache dir: ${path.join(cfg.cacheDir, 'catalog', game)}`);
 console.log(`repo root: ${path.resolve(here, '..')}`);

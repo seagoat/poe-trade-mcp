@@ -10,9 +10,11 @@
   },
   "scripts": {
     "start": "node src/index.mjs",
+    "start:appraisal": "node appraisal/index.mjs",
+    "appraise": "node appraisal/cli.mjs",
     "selftest": "node src/index.mjs --selftest",
     "schema": "node tools/dump-schema.mjs",
-    "test": "node test/unit.mjs",
+    "test": "node test/unit.mjs && node appraisal/test.mjs",
     "test:live": "node test/mcp-smoke.mjs",
     "test:raw": "node test/raw-protocol.mjs",
     "seed": "node tools/seed.mjs"

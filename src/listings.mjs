@@ -74,9 +74,11 @@ export function compactResult(entry, { catalog, includeMods = false, includeSell
   };
   if (includeSeller) out.seller = listing.account?.name || null;
   if (includeMods) {
-    out.mods = [...(item.implicitMods || []), ...(item.explicitMods || [])];
-    if (item.craftedMods?.length) out.craftedMods = item.craftedMods;
-    if (item.fracturedMods?.length) out.fracturedMods = item.fracturedMods;
+    // CN PoE1 returns mod objects ({description, domain, hash}); flatten for display.
+    const flat = (list) => (list || []).map((m) => (typeof m === 'string' ? m : m?.description)).filter(Boolean);
+    out.mods = [...flat(item.implicitMods), ...flat(item.explicitMods)];
+    if (item.craftedMods?.length) out.craftedMods = flat(item.craftedMods);
+    if (item.fracturedMods?.length) out.fracturedMods = flat(item.fracturedMods);
     out.properties = (item.properties || []).map((p) => ({ name: p.name, value: p.values?.map((v) => v[0]).join(' ') }));
   }
   for (const key of Object.keys(out)) if (out[key] === undefined || out[key] === null) delete out[key];

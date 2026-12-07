@@ -1,8 +1,8 @@
 {
   "server": "poe-trade-mcp",
   "protocolVersion": "2025-11-25",
-  "generatedAt": "2026-12-02T10:10:43.714Z",
-  "toolCount": 8,
+  "generatedAt": "2026-12-04T06:04:47.226Z",
+  "toolCount": 7,
   "tools": [
     {
       "name": "fetch",
@@ -11,6 +11,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "ids": {
             "type": "array",
             "items": {
@@ -20,6 +28,10 @@
           },
           "queryId": {
             "description": "Query id the ids came from (needed for price context)",
+            "type": "string"
+          },
+          "league": {
+            "description": "League the ids came from, e.g. S31赛季 / 永久. Echoed back for context; the fetch endpoint itself is league-agnostic.",
             "type": "string"
           },
           "includeMods": {
@@ -39,6 +51,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "text": {
             "type": "string",
             "description": "Item or base type text, e.g. \"细剑\" or \"灵绣细剑\""
@@ -64,6 +84,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "text": {
             "type": "string",
             "description": "Mod text, e.g. \"最大生命\" or \"+25 最大生命\""
@@ -83,45 +111,20 @@
       }
     },
     {
-      "name": "price_check",
-      "title": "Price-check an item from its clipboard text",
-      "description": "Given item text (Ctrl+C in game, or a PoB <Item> block), parse the mods, search comparable listings and summarise prices per currency. Degrades gracefully from exact mods to base-type-only matching.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "itemText": {
-            "type": "string",
-            "description": "Item text copied in game (must contain 物品类别/稀有度 lines)"
-          },
-          "league": {
-            "type": "string"
-          },
-          "minMatches": {
-            "description": "Stop degrading once a tier returns this many listings (default 3)",
-            "type": "number"
-          },
-          "maxListings": {
-            "description": "Listings to price against (default 20, max 40)",
-            "type": "number"
-          },
-          "sampleSize": {
-            "description": "How many sample listings to include (default 5)",
-            "type": "number"
-          }
-        },
-        "required": [
-          "itemText"
-        ],
-        "$schema": "https://json-schema.org/draft/2020-12/schema"
-      }
-    },
-    {
       "name": "reference",
       "title": "Reference data: filters, categories, query DSL",
       "description": "Always-current reference for building trade queries: filter group ids and their enum options, item category ids, stat group names, the query JSON shape, and worked examples. Read this instead of guessing.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "topic": {
             "type": "string",
             "enum": [
@@ -130,7 +133,8 @@
               "stat-groups",
               "query-dsl",
               "item-groups",
-              "workflow"
+              "workflow",
+              "games"
             ],
             "description": "Which reference to return"
           },
@@ -152,10 +156,18 @@
     {
       "name": "search",
       "title": "Search the PoE trade market",
-      "description": "Search poe.game.qq.com trade. Accepts a trade URL/hash, a raw trade query object, or a shorthand (name/type/category/rarity/stats/filters/price/ilvl/corrupted/links). Returns compact listings with prices, sellers and whisper text. Results are fetched (not just id lists), so one call is enough.",
+      "description": "Search poe.game.qq.com trade (PoE1 or PoE2). Accepts a trade URL/hash, a raw trade query object, or a shorthand (name/type/category/rarity/stats/filters/price/ilvl/corrupted/links). Returns compact listings with prices, sellers and whisper text. Results are fetched (not just id lists), so one call is enough.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "league": {
             "description": "League id, e.g. S31赛季. Defaults to the current league.",
             "type": "string"
@@ -329,6 +341,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -370,6 +390,14 @@
           "league": {
             "description": "For encode: league id",
             "type": "string"
+          },
+          "game": {
+            "description": "poe1 (default) or poe2 — each has its own leagues, catalog, filter groups and web paths",
+            "type": "string",
+            "enum": [
+              "poe1",
+              "poe2"
+            ]
           }
         },
         "required": [

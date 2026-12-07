@@ -1,6 +1,7 @@
 // Trade query language: building queries from convenient shorthands, and
 // decoding/encoding the base64 code embedded in trade-search URLs.
 import zlib from 'node:zlib';
+import { loadConfig, resolveGame } from './config.mjs';
 
 const GROUP_ALIASES = {
   trade: 'trade_filters',
@@ -50,13 +51,20 @@ export function encodeTradeCode(query) {
 
 /**
  * Accepts a full trade URL, a bare code, or `league/code`.
- * Returns { league, code } when a code can be identified.
+ * Returns { game, league, code } when a code can be identified; `game` is
+ * inferred from the /trade2/search/poe2/ vs /trade/search/ path shape.
  */
 export function splitTradeUrl(input) {
   const text = String(input || '').trim();
   if (!text) return null;
-  const urlMatch = text.match(/\/trade(?:2)?\/search\/(?:poe2\/)?([^/?#]+)\/([A-Za-z0-9_-]+)/);
-  if (urlMatch) return { league: decodeURIComponent(urlMatch[1]), code: urlMatch[2] };
+  const urlMatch = text.match(/\/trade(2)?\/search\/(?:poe2\/)?([^/?#]+)\/([A-Za-z0-9_-]+)/);
+  if (urlMatch) {
+    return {
+      game: urlMatch[1] === '2' ? 'poe2' : 'poe1',
+      league: decodeURIComponent(urlMatch[2]),
+      code: urlMatch[3]
+    };
+  }
   const pairMatch = text.match(/^([^/\s]+)\/([A-Za-z0-9_-]{16,})$/);
   if (pairMatch) return { league: decodeURIComponent(pairMatch[1]), code: pairMatch[2] };
   if (/^[A-Za-z0-9_-]{16,}$/.test(text)) return { league: null, code: text };
@@ -87,6 +95,15 @@ function normalizeSort(sort) {
   }
   if (sort.field) return { [sort.field]: sort.dir || sort.order || 'asc' };
   return sort;
+}
+
+/** PoE1 filter placement, used when a caller does not pass a game profile. */
+function defaultFilterMap() {
+  try {
+    return resolveGame(loadConfig(), 'poe1').filterMap || {};
+  } catch {
+    return {};
+  }
 }
 
 function statFilter(entry, ctx) {
@@ -123,7 +140,11 @@ export function buildQuery(input = {}, ctx = {}) {
     const split = splitTradeUrl(input.url || input.hash || input.code);
     if (!split) throw new Error('could not find a trade code in the given URL/hash');
     const decoded = decodeTradeCode(split.code);
-    return { query: decoded, sort: null, meta: { league: split.league, code: split.code, source: 'decoded' } };
+    return {
+      query: decoded,
+      sort: null,
+      meta: { league: split.league, code: split.code, game: split.game, source: 'decoded' }
+    };
   }
 
   if (input.query) {
@@ -131,7 +152,11 @@ export function buildQuery(input = {}, ctx = {}) {
       const split = splitTradeUrl(input.query);
       if (!split) throw new Error('query string is not valid JSON nor a trade code');
       const decoded = decodeTradeCode(split.code);
-      return { query: decoded, sort: null, meta: { league: split.league, code: split.code, source: 'decoded' } };
+      return {
+        query: decoded,
+        sort: null,
+        meta: { league: split.league, code: split.code, game: split.game, source: 'decoded' }
+      };
     }
     return { query: input.query, sort: normalizeSort(input.sort), meta: { source: 'raw' } };
   }
@@ -172,20 +197,31 @@ export function buildQuery(input = {}, ctx = {}) {
     addGroup(groupId, values);
   }
 
-  // Convenience shorthands that cover most real searches.
+  // Convenience shorthands that cover most real searches. Where each one lands
+  // (and whether it exists at all) is per-game: PoE2 puts ilvl/quality under
+  // type_filters and has no link filter.
+  const warnings = [];
+  const filterMap = ctx.filterMap || defaultFilterMap();
+  const placeFilter = (key, value) => {
+    const target = filterMap[key];
+    if (!target) {
+      warnings.push(`${key} 在该游戏不可用，已忽略（可用 reference("filters") 看对方游戏的过滤组）`);
+      return;
+    }
+    addGroup(target.group, { [target.id]: value });
+  };
+
   if (input.category) addGroup('type_filters', { category: { option: input.category } });
   if (input.rarity) addGroup('type_filters', { rarity: { option: input.rarity } });
-  if (input.itemLevel || input.ilvl) {
-    const value = input.itemLevel || input.ilvl;
-    addGroup('misc_filters', { ilvl: typeof value === 'number' ? { min: value } : value });
-  }
-  if (input.quality !== undefined) addGroup('misc_filters', { quality: typeof input.quality === 'number' ? { min: input.quality } : input.quality });
-  if (input.gemLevel !== undefined) addGroup('misc_filters', { gem_level: typeof input.gemLevel === 'number' ? { min: input.gemLevel } : input.gemLevel });
-  if (input.links !== undefined) addGroup('socket_filters', { links: typeof input.links === 'number' ? { min: input.links } : input.links });
-  if (input.sockets !== undefined) addGroup('socket_filters', { sockets: typeof input.sockets === 'number' ? { min: input.sockets } : input.sockets });
-  if (input.corrupted !== undefined) addGroup('misc_filters', { corrupted: { option: String(Boolean(input.corrupted)) } });
-  if (input.identified !== undefined) addGroup('misc_filters', { identified: { option: String(Boolean(input.identified)) } });
-  if (input.fractured !== undefined) addGroup('misc_filters', { fractured_item: { option: String(Boolean(input.fractured)) } });
+  const ilvl = input.itemLevel ?? input.ilvl;
+  if (ilvl !== undefined && ilvl !== null) placeFilter('ilvl', typeof ilvl === 'number' ? { min: ilvl } : ilvl);
+  if (input.quality !== undefined) placeFilter('quality', typeof input.quality === 'number' ? { min: input.quality } : input.quality);
+  if (input.gemLevel !== undefined) placeFilter('gemLevel', typeof input.gemLevel === 'number' ? { min: input.gemLevel } : input.gemLevel);
+  if (input.links !== undefined) placeFilter('links', typeof input.links === 'number' ? { min: input.links } : input.links);
+  if (input.sockets !== undefined) placeFilter('sockets', typeof input.sockets === 'number' ? { min: input.sockets } : input.sockets);
+  if (input.corrupted !== undefined) placeFilter('corrupted', { option: String(Boolean(input.corrupted)) });
+  if (input.identified !== undefined) placeFilter('identified', { option: String(Boolean(input.identified)) });
+  if (input.fractured !== undefined) placeFilter('fractured', { option: String(Boolean(input.fractured)) });
   if (input.indexed) addGroup('trade_filters', { indexed: { option: input.indexed } });
   if (input.account) addGroup('trade_filters', { account: { input: input.account } });
   if (input.price) {
@@ -198,7 +234,11 @@ export function buildQuery(input = {}, ctx = {}) {
   }
 
   if (Object.keys(filters).length) query.filters = filters;
-  return { query, sort: normalizeSort(input.sort), meta: { source: 'shorthand' } };
+  return {
+    query,
+    sort: normalizeSort(input.sort),
+    meta: { source: 'shorthand', ...(warnings.length ? { warnings } : {}) }
+  };
 }
 
 /** Human-readable, Chinese summary of a query (used in tool output). */
@@ -293,6 +333,10 @@ export function validateQuery(query, catalog) {
   return { errors, warnings };
 }
 
-export function webUrl(baseUrl, league, code) {
-  return `${baseUrl}/trade/search/${encodeURIComponent(league)}/${code}`;
+export function webUrl(cfg, league, code, game) {
+  const profile = resolveGame(cfg, game);
+  const path = String(profile.web || '/trade/search/{league}/{code}')
+    .replace('{league}', encodeURIComponent(league))
+    .replace('{code}', code);
+  return `${cfg.baseUrl}${path}`;
 }

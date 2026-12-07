@@ -6,15 +6,17 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { catalogDir, ensureDirs, loadConfig } from './config.mjs';
+import { catalogDir, ensureDirs, loadConfig, resolveGame } from './config.mjs';
 import { getClient } from './http.mjs';
 import { normalizeStatText, similarity } from './util.mjs';
 
 const KINDS = ['leagues', 'items', 'stats', 'static', 'filters'];
 
 export class Catalog {
-  constructor(cfg = loadConfig()) {
+  constructor(cfg = loadConfig(), game) {
     this.cfg = cfg;
+    this.profile = resolveGame(cfg, game);
+    this.game = this.profile.id;
     this.raw = new Map();
     this.meta = new Map();
     this.loaded = false;
@@ -24,7 +26,7 @@ export class Catalog {
   }
 
   file(kind) {
-    return path.join(catalogDir(this.cfg), `${kind}.json`);
+    return path.join(catalogDir(this.cfg, this.game), `${kind}.json`);
   }
 
   ageHours(kind) {
@@ -59,7 +61,7 @@ export class Catalog {
   }
 
   async download(kind, { force = false } = {}) {
-    const client = getClient(this.cfg);
+    const client = getClient(this.cfg, this.game);
     const data = await client.data(kind);
     await this.writeToDisk(kind, data, 'network');
     if (force) this.indexes = null;
@@ -71,7 +73,7 @@ export class Catalog {
     if (this.loading && !force) return this.loading;
     this.loading = (async () => {
       try {
-        ensureDirs(this.cfg);
+        ensureDirs(this.cfg, this.game);
         this.warnings = [];
         await Promise.all(
           KINDS.map(async (kind) => {
@@ -195,7 +197,7 @@ export class Catalog {
   }
 
   status() {
-    const out = {};
+    const out = { game: this.game, label: this.profile.label };
     for (const kind of KINDS) {
       const meta = this.meta.get(kind);
       out[kind] = meta
@@ -215,32 +217,34 @@ export class Catalog {
   }
 }
 
-let singleton = null;
+let catalogs = new Map();
 
-export function getCatalog(cfg = loadConfig()) {
-  if (!singleton) singleton = new Catalog(cfg);
-  return singleton;
+export function getCatalog(cfg = loadConfig(), game) {
+  const id = game || cfg.defaultGame;
+  if (!catalogs.has(id)) catalogs.set(id, new Catalog(cfg, id));
+  return catalogs.get(id);
 }
 
-export async function ensureCatalog(cfg = loadConfig(), options = {}) {
-  const catalog = getCatalog(cfg);
-  await catalog.ensureLoaded(options);
+export async function ensureCatalog(cfg = loadConfig(), { game, force } = {}) {
+  const catalog = getCatalog(cfg, game);
+  await catalog.ensureLoaded({ force });
   return catalog;
 }
 
 /** Force a full re-download (used by the refresh tool). */
-export async function refreshCatalog(cfg = loadConfig()) {
-  const catalog = getCatalog(cfg);
+export async function refreshCatalog(cfg = loadConfig(), game) {
+  const catalog = getCatalog(cfg, game);
   await catalog.ensureLoaded({ force: true });
   return catalog;
 }
 
-export function seedFromDirectory(cfg, sourceDir) {
+export function seedFromDirectory(cfg, sourceDir, game) {
   // Copy an existing catalog snapshot into our cache to avoid a cold download.
-  ensureDirs(cfg);
+  const id = game || cfg.defaultGame;
+  ensureDirs(cfg, id);
   const copied = [];
   for (const kind of KINDS) {
-    const target = path.join(catalogDir(cfg), `${kind}.json`);
+    const target = path.join(catalogDir(cfg, id), `${kind}.json`);
     if (fs.existsSync(target)) continue;
     const source = path.join(sourceDir, `${kind}.json`);
     if (!fs.existsSync(source)) continue;

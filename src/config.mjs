@@ -20,6 +20,54 @@ const DEFAULTS = {
   baseUrl: 'https://poe.game.qq.com',
   realm: 'pc',
 
+  // Which game a tool targets unless it passes game:"poe2".
+  defaultGame: 'poe1',
+
+  // Per-game endpoint templates. Same host, different API roots: PoE1 uses
+  // /api/trade/..., PoE2 uses /api/trade2/... with the realm in the path.
+  // filterMap says where each shorthand filter lands, because the two games
+  // group filters differently (PoE2 has no link filter, ilvl sits in type_filters).
+  games: {
+    poe1: {
+      label: 'PoE1',
+      search: '/api/trade/search/{league}',
+      fetch: '/api/trade/fetch/{ids}',
+      history: '/api/trade/history/{league}',
+      data: '/api/trade/data/{kind}',
+      web: '/trade/search/{league}/{code}',
+      supportsLinks: true,
+      filterMap: {
+        ilvl: { group: 'misc_filters', id: 'ilvl' },
+        quality: { group: 'misc_filters', id: 'quality' },
+        gemLevel: { group: 'misc_filters', id: 'gem_level' },
+        links: { group: 'socket_filters', id: 'links' },
+        sockets: { group: 'socket_filters', id: 'sockets' },
+        corrupted: { group: 'misc_filters', id: 'corrupted' },
+        identified: { group: 'misc_filters', id: 'identified' },
+        fractured: { group: 'misc_filters', id: 'fractured_item' }
+      }
+    },
+    poe2: {
+      label: 'PoE2',
+      search: '/api/trade2/search/poe2/{league}',
+      fetch: '/api/trade2/fetch/{ids}',
+      history: '/api/trade2/history/poe2/{league}',
+      data: '/api/trade2/data/{kind}',
+      web: '/trade2/search/poe2/{league}/{code}',
+      supportsLinks: false,
+      filterMap: {
+        ilvl: { group: 'type_filters', id: 'ilvl' },
+        quality: { group: 'type_filters', id: 'quality' },
+        gemLevel: { group: 'misc_filters', id: 'gem_level' },
+        links: null, // PoE2 sockets are runes; there is no link filter
+        sockets: { group: 'misc_filters', id: 'gem_sockets' },
+        corrupted: { group: 'misc_filters', id: 'corrupted' },
+        identified: { group: 'misc_filters', id: 'identified' },
+        fractured: { group: 'misc_filters', id: 'fractured_item' }
+      }
+    }
+  },
+
   // null => resolve from /api/trade/data/leagues (first entry = current league).
   league: null,
 
@@ -35,6 +83,13 @@ const DEFAULTS = {
   searchCacheTtlMs: 5 * 60 * 1000,
   fetchCacheTtlMs: 3 * 60 * 1000,
 
+  // Disk-backed price cache + rolling history (C-12).
+  // Callers may override per-query via cacheMode ("prefer_cache" | "live" | "cache_only")
+  // and maxAgeSec; default 6 hours balances CN rate limits with price freshness.
+  priceCacheDefaultMaxAgeSec: 6 * 3600,
+  priceHistoryRetentionDays: 30,
+  priceHistoryMaxSamples: 40,
+
   requestTimeoutMs: 25000,
 
   // Leave this many requests unused in each rate-limit window. The account limit
@@ -44,7 +99,9 @@ const DEFAULTS = {
   // (data endpoints send no X-Rate-Limit headers; search endpoints do).
   defaultRateLimits: { Account: [[3, 5]], Ip: [[8, 10], [15, 60]] },
   // Give up (rather than wait forever) if a window demands more than this.
-  maxRateLimitWaitMs: 45000,
+  // Pool builds are ~25 requests, so a 60/300s IP window can legitimately need
+  // ~100s of waiting.
+  maxRateLimitWaitMs: 120000,
 
   // Share rate-limit state between server processes through this directory so
   // several DSH sessions cannot collectively trip the account limit.
@@ -70,6 +127,10 @@ function envOverrides() {
   if (process.env.POE_TRADE_SESSION_FILE) out.sessionFiles = [process.env.POE_TRADE_SESSION_FILE];
   if (process.env.POE_TRADE_CACHE_DIR) out.cacheDir = process.env.POE_TRADE_CACHE_DIR;
   if (process.env.POE_TRADE_USER_AGENT) out.userAgent = process.env.POE_TRADE_USER_AGENT;
+  if (process.env.POE_TRADE_CACHE_MAX_AGE_SEC) {
+    const n = Number(process.env.POE_TRADE_CACHE_MAX_AGE_SEC);
+    if (Number.isFinite(n) && n >= 0) out.priceCacheDefaultMaxAgeSec = n;
+  }
   return out;
 }
 
@@ -79,6 +140,12 @@ export function loadConfig({ reload = false } = {}) {
   if (cached && !reload) return cached;
   const fileConfig = readJsonIfPresent(path.join(ROOT, 'config.json')) || {};
   const cfg = { ...DEFAULTS, ...fileConfig, ...envOverrides() };
+  // Merge game profiles field-by-field so config.json can adjust just one entry.
+  cfg.games = { ...DEFAULTS.games };
+  for (const [name, profile] of Object.entries(fileConfig.games || {})) {
+    cfg.games[name] = { ...(DEFAULTS.games[name] || {}), ...profile };
+  }
+  if (!cfg.games[cfg.defaultGame]) cfg.defaultGame = Object.keys(cfg.games)[0];
   cfg.baseUrl = String(cfg.baseUrl).replace(/\/+$/, '');
   cfg.cacheDir = path.resolve(ROOT, String(cfg.cacheDir));
   if (!Array.isArray(cfg.sessionFiles)) cfg.sessionFiles = [String(cfg.sessionFiles)];
@@ -87,11 +154,26 @@ export function loadConfig({ reload = false } = {}) {
   return cfg;
 }
 
-export function catalogDir(cfg = loadConfig()) {
-  return path.join(cfg.cacheDir, 'catalog');
+/** Resolve a game id ("poe1"/"poe2") to its endpoint profile. */
+export function resolveGame(cfg = loadConfig(), game) {
+  const id = game || cfg.defaultGame;
+  const profile = cfg.games[id];
+  if (!profile) {
+    throw new Error(`unknown game "${id}"; supported: ${Object.keys(cfg.games).join(', ')}`);
+  }
+  return { id, ...profile };
 }
 
-export function ensureDirs(cfg = loadConfig()) {
+export function listGames(cfg = loadConfig()) {
+  return Object.entries(cfg.games).map(([id, profile]) => ({ id, label: profile.label || id }));
+}
+
+export function catalogDir(cfg = loadConfig(), game) {
+  return path.join(cfg.cacheDir, 'catalog', game || cfg.defaultGame);
+}
+
+export function ensureDirs(cfg = loadConfig(), game) {
   fs.mkdirSync(cfg.cacheDir, { recursive: true });
-  fs.mkdirSync(catalogDir(cfg), { recursive: true });
+  const games = game ? [game] : Object.keys(cfg.games);
+  for (const id of games) fs.mkdirSync(catalogDir(cfg, id), { recursive: true });
 }

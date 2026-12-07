@@ -8,22 +8,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const target = path.join(root, 'docs', 'tools.json');
+const entry = process.argv[2] || path.join(root, 'src', 'index.mjs');
+const label = entry.includes('appraisal') ? 'poe-appraisal-mcp' : 'poe-trade-mcp';
+const target = process.argv[3] || path.join(root, 'docs', label === 'poe-appraisal-mcp' ? 'appraisal-tools.json' : 'tools.json');
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [path.join(root, 'src', 'index.mjs')],
+  args: [entry],
   cwd: root,
   stderr: 'ignore'
 });
 
-const client = new Client({ name: 'poe-trade-mcp-schema-dump', version: '0.0.1' }, { capabilities: {} });
+const client = new Client({ name: `${label}-schema-dump`, version: '0.0.1' }, { capabilities: {} });
 
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
   const payload = {
-    server: 'poe-trade-mcp',
+    server: label,
     protocolVersion: client.getNegotiatedProtocolVersion?.() ?? null,
     generatedAt: new Date().toISOString(),
     toolCount: tools.length,

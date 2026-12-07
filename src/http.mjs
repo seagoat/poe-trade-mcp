@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { loadConfig } from './config.mjs';
+import { loadConfig, resolveGame } from './config.mjs';
 import { sha1, sleep } from './util.mjs';
 
 export class SessionError extends Error {
@@ -190,9 +190,11 @@ export class RateLimiter {
         const handle = await fsp.open(this.lockFile, 'wx');
         await handle.writeFile(String(process.pid));
         await handle.close();
-        return;
+        return true;
       } catch (error) {
-        if (error.code !== 'EEXIST') throw error;
+        // EEXIST: someone holds it. EPERM: Windows refuses to create the file
+        // right now (concurrent create/delete, AV scanner). Both are retryable.
+        if (error.code !== 'EEXIST' && error.code !== 'EPERM') throw error;
         try {
           const stat = await fsp.stat(this.lockFile);
           if (Date.now() - stat.mtimeMs > 15000) {
@@ -202,9 +204,7 @@ export class RateLimiter {
         } catch {
           /* raced with release */
         }
-        if (Date.now() - started > timeoutMs) {
-          throw new RateLimitError('rate-limit lock timeout (another process is busy)');
-        }
+        if (Date.now() - started > timeoutMs) return false; // degrade: go on unlocked
         await sleep(15 + Math.random() * 30);
       }
     }
@@ -251,14 +251,22 @@ export class RateLimiter {
       const wait = this.waitFor(now);
       if (wait <= 0) {
         if (this.share) {
-          await this.acquireLock();
+          let locked = false;
           try {
-            const check = this.waitFor(Date.now());
-            if (check > 0) {
-              await this.releaseLock();
-              this.lastWaitMs = check;
-              await sleep(check);
-              continue;
+            locked = await this.acquireLock();
+          } catch {
+            locked = false;
+          }
+          try {
+            if (locked) {
+              const check = this.waitFor(Date.now());
+              if (check > 0) {
+                await this.releaseLock();
+                locked = false;
+                this.lastWaitMs = check;
+                await sleep(check);
+                continue;
+              }
             }
             this.pruneHistory();
             for (const rule of this.rules.keys()) {
@@ -267,9 +275,9 @@ export class RateLimiter {
               this.history.set(rule, stamps);
             }
             this.requests += 1;
-            this.persistRules();
+            if (locked) this.persistRules();
           } finally {
-            await this.releaseLock().catch(() => {});
+            if (locked) await this.releaseLock().catch(() => {});
           }
         } else {
           this.pruneHistory();
@@ -296,10 +304,14 @@ export class RateLimiter {
 }
 
 export class TradeClient {
-  constructor(cfg = loadConfig()) {
+  constructor(cfg = loadConfig(), game) {
     this.cfg = cfg;
+    this.profile = resolveGame(cfg, game);
+    this.game = this.profile.id;
     this.session = new SessionStore(cfg);
-    this.limiter = new RateLimiter(cfg);
+    // PoE1 and PoE2 advertise the same account/IP policies, so one limiter
+    // (and one on-disk budget) must cover both or we would double-spend.
+    this.limiter = sharedLimiterFor(cfg);
     this.cache = new Map(); // key -> { expires, value }
   }
 
@@ -433,34 +445,55 @@ export class TradeClient {
   // ---- typed endpoints -----------------------------------------------------
 
   leagues() {
-    return this.get('/api/trade/data/leagues', { authOptional: true, cacheTtlMs: 10 * 60 * 1000 });
+    return this.get(this.profile.data.replace('{kind}', 'leagues'), {
+      authOptional: true,
+      cacheTtlMs: 10 * 60 * 1000
+    });
   }
 
   data(kind) {
-    return this.get(`/api/trade/data/${kind}`, { authOptional: true, timeoutMs: 60000 });
+    return this.get(this.profile.data.replace('{kind}', kind), { authOptional: true, timeoutMs: 60000 });
   }
 
   search(league, body, { cacheTtlMs } = {}) {
-    return this.post(`/api/trade/search/${encodeURIComponent(league)}`, body, {
+    return this.post(this.profile.search.replace('{league}', encodeURIComponent(league)), body, {
       cacheTtlMs: cacheTtlMs ?? this.cfg.searchCacheTtlMs
     });
   }
 
   fetch(ids, queryId, { cacheTtlMs } = {}) {
     const list = ids.slice(0, 10).join(',');
-    return this.get(`/api/trade/fetch/${list}?query=${encodeURIComponent(queryId)}`, {
+    return this.get(`${this.profile.fetch.replace('{ids}', list)}?query=${encodeURIComponent(queryId)}`, {
       cacheTtlMs: cacheTtlMs ?? this.cfg.fetchCacheTtlMs
+    });
+  }
+
+  history(league, { cacheTtlMs } = {}) {
+    if (!this.profile.history) {
+      throw new ApiError(`trade history endpoint not configured for game=${this.game}`);
+    }
+    return this.get(this.profile.history.replace('{league}', encodeURIComponent(league)), {
+      cacheTtlMs: cacheTtlMs ?? this.cfg.searchCacheTtlMs
     });
   }
 }
 
-let singleton = null;
+let sharedLimiter = null;
 
-export function getClient(cfg = loadConfig()) {
-  if (!singleton) singleton = new TradeClient(cfg);
-  return singleton;
+function sharedLimiterFor(cfg) {
+  if (!sharedLimiter) sharedLimiter = new RateLimiter(cfg);
+  return sharedLimiter;
+}
+
+const clients = new Map();
+
+export function getClient(cfg = loadConfig(), game) {
+  const id = game || cfg.defaultGame;
+  if (!clients.has(id)) clients.set(id, new TradeClient(cfg, id));
+  return clients.get(id);
 }
 
 export function resetClient() {
-  singleton = null;
+  clients.clear();
+  sharedLimiter = null;
 }

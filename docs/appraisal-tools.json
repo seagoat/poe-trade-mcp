@@ -1,0 +1,220 @@
+{
+  "server": "poe-appraisal-mcp",
+  "protocolVersion": "2025-11-25",
+  "generatedAt": "2026-12-06T16:22:14.261Z",
+  "toolCount": 5,
+  "tools": [
+    {
+      "name": "appraise",
+      "title": "Appraise one item against the market",
+      "description": "Estimate what one of your items is worth. Builds/reuses a price-stratified pool of the same base, discovers which of the item's mods the market pays for (by shrinking depth, not by guessing), then reports the LOWEST price level that has depth. Also flags snipes and scarce rolls. PoE1 only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "itemKey": {
+            "description": "Exact item instance id from list_items",
+            "type": "string"
+          },
+          "slot": {
+            "description": "Equipment slot, e.g. Ring2 / Helm",
+            "type": "string"
+          },
+          "name": {
+            "description": "Substring of the item name",
+            "type": "string"
+          },
+          "mods": {
+            "description": "Pin the comparable set: stat ids or Chinese mod texts, e.g. [\"最大生命\",\"混沌抗性\"]",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "description": "and (default): add mods until the market thins out; overlap: \"at least 2 of these mods\" (broad, optimistic)",
+            "type": "string",
+            "enum": [
+              "and",
+              "overlap"
+            ]
+          },
+          "selection": {
+            "description": "probe (default): probe each mod for demand + roll sensitivity; lift: pool-derived price lift only",
+            "type": "string",
+            "enum": [
+              "probe",
+              "lift"
+            ]
+          },
+          "deep": {
+            "description": "Deep probe: 30+30 samples per mod instead of 10+10, plus a price-quantile vs roll trend (8 requests/mod)",
+            "type": "boolean"
+          },
+          "league": {
+            "description": "Trade league, e.g. \"永久\" or \"S31赛季\"; also selects the currency season (永久 → standard)",
+            "type": "string"
+          },
+          "snapshot": {
+            "description": "Snapshot id to price against, e.g. 20261203-001919; default = latest usable snapshot",
+            "type": "string"
+          },
+          "depth": {
+            "description": "Listings required to call a price level \"dense\" (default 3)",
+            "type": "number"
+          },
+          "poolSize": {
+            "description": "Listings to sample per base (default 100)",
+            "type": "number"
+          },
+          "sampleSize": {
+            "description": "Comparable samples in the output (default 5)",
+            "type": "number"
+          },
+          "refresh": {
+            "description": "Rebuild the base pool even if cached",
+            "type": "boolean"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "currency_prices",
+      "title": "Currency prices (poecurrency.top)",
+      "description": "Look up 国服 currency prices from poecurrency.top: essences, fragments, oils, catalysts, tattoos, runes and the normal orbs. The trade site does not list currency, so this is a separate hourly snapshot — not a live market quote. Values are normalised to chaos (神圣石 = chaosPerDivine).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "description": "Exact-ish names to look up, e.g. [\"神圣石\",\"玻璃弹珠\"]",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search": {
+            "description": "Substring filter when names is absent",
+            "type": "string"
+          },
+          "category": {
+            "description": "Limit to a category, e.g. 精华仓库 / 碎片仓库",
+            "type": "string"
+          },
+          "season": {
+            "description": "Explicit season id (e.g. \"standard\"); default = the current season of the league in use",
+            "type": "string"
+          },
+          "league": {
+            "description": "Trade league used to pick the season, e.g. \"永久\" or \"S31赛季\"",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Max rows (default 20)",
+            "type": "number"
+          },
+          "refresh": {
+            "description": "Bypass the 6h cache",
+            "type": "boolean"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "list_items",
+      "title": "List your items available for appraisal",
+      "description": "List rare items from the newest local poe1cn snapshot (your character equipment and stash), with the itemKey needed by appraise. PoE1 only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "description": "Default equipment; \"other\" = gems, cards, viscera, normal/magic items",
+            "type": "string",
+            "enum": [
+              "equipment",
+              "stash",
+              "all",
+              "currency",
+              "other"
+            ]
+          },
+          "base": {
+            "description": "Filter by base type, e.g. 大型星团珠宝",
+            "type": "string"
+          },
+          "snapshot": {
+            "description": "Snapshot id, e.g. 20261204-130503; default = latest usable snapshot",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Max rows (default 30, max 100)",
+            "type": "number"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "probe_mods",
+      "title": "Probe each mod on the market (demand, price, value sensitivity)",
+      "description": "For one item, query each mod on its own and report: how many listings carry it, the price distribution, and whether a higher roll actually costs more (Spearman rank correlation). Big sample + flat curve = threshold mod; big sample + steep curve = real price driver; tiny sample = probably unwanted, not \"rare\". Costs ~4 requests per mod.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "itemKey": {
+            "description": "Exact item instance id from list_items",
+            "type": "string"
+          },
+          "slot": {
+            "description": "Equipment slot, e.g. Ring2 / Helm",
+            "type": "string"
+          },
+          "name": {
+            "description": "Substring of the item name",
+            "type": "string"
+          },
+          "snapshot": {
+            "description": "Snapshot id to probe against, e.g. 20261203-001919; default = latest usable snapshot",
+            "type": "string"
+          },
+          "league": {
+            "description": "Trade league for the market queries, e.g. \"永久\" or \"S31赛季\"; default = current league",
+            "type": "string"
+          },
+          "limit": {
+            "description": "How many mods to probe (default 10)",
+            "type": "number"
+          },
+          "deep": {
+            "description": "30+30 samples per mod and a price-quantile vs roll trend (8 requests/mod)",
+            "type": "boolean"
+          },
+          "refresh": {
+            "description": "Ignore the 6h probe cache",
+            "type": "boolean"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    {
+      "name": "status",
+      "title": "Appraisal service status",
+      "description": "Report the snapshot being used, the resolved league, and whether the trade catalog is ready. Appraisal reads your items from the local poe1cn snapshot, so a stale snapshot means stale items.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "description": "Snapshot id to report on, e.g. 20261203-001919; default = latest usable snapshot",
+            "type": "string"
+          },
+          "league": {
+            "description": "League to report on, e.g. \"永久\" or \"S31赛季\"; default = current league",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+    }
+  ]
+}
