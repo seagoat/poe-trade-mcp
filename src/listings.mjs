@@ -48,6 +48,62 @@ export function formatPrice(catalog, price) {
  * One listing, flattened. `mods` is optional because explicit mod lists are
  * large and only needed when the caller asks for detail.
  */
+function extractAffixSummary(item, rarity) {
+  if (rarity !== 'rare' && rarity !== 'magic') return null;
+  let prefixes = 0;
+  let suffixes = 0;
+  let counted = false;
+
+  // Source A: GGG / international extended.mods.{explicit,crafted,fractured}
+  const ext = item?.extended?.mods;
+  if (ext && typeof ext === 'object') {
+    for (const bucket of ['explicit', 'crafted', 'fractured', 'desecrated']) {
+      for (const m of ext[bucket] || []) {
+        const tier = String(m?.tier || '').trim();
+        if (/^P\d+/i.test(tier)) {
+          prefixes++;
+          counted = true;
+        } else if (/^S\d+/i.test(tier)) {
+          suffixes++;
+          counted = true;
+        }
+      }
+    }
+  }
+
+  // Source B: Tencent CN object-form mods ({ description, mods: [{ tier: 'P1' | 'S2' }] })
+  if (!counted) {
+    for (const key of ['explicitMods', 'craftedMods', 'fracturedMods', 'desecratedMods']) {
+      for (const entry of item?.[key] || []) {
+        if (!entry || typeof entry !== 'object') continue;
+        const modList = Array.isArray(entry.mods) ? entry.mods : [];
+        for (const m of modList) {
+          const tier = String(m?.tier || '').trim();
+          if (/^P\d+/i.test(tier)) {
+            prefixes++;
+            counted = true;
+          } else if (/^S\d+/i.test(tier)) {
+            suffixes++;
+            counted = true;
+          }
+        }
+      }
+    }
+  }
+
+  if (!counted) return null;
+  const typeText = `${item.baseType || ''} ${item.typeLine || ''}`;
+  const isJewel = /珠宝|Jewel|蓝玉|翡翠|红玉|宝钻/i.test(typeText) && !/星团/i.test(typeText);
+  const maxEach = rarity === 'magic' ? 1 : isJewel ? 2 : 3;
+  return {
+    prefixes,
+    suffixes,
+    maxEach,
+    openPrefixes: Math.max(0, maxEach - prefixes),
+    openSuffixes: Math.max(0, maxEach - suffixes)
+  };
+}
+
 export function compactResult(entry, { catalog, includeMods = false, includeSeller = true } = {}) {
   if (!entry) return null;
   const item = entry.item || {};
@@ -74,11 +130,40 @@ export function compactResult(entry, { catalog, includeMods = false, includeSell
   };
   if (includeSeller) out.seller = listing.account?.name || null;
   if (includeMods) {
-    // CN PoE1 returns mod objects ({description, domain, hash}); flatten for display.
-    const flat = (list) => (list || []).map((m) => (typeof m === 'string' ? m : m?.description)).filter(Boolean);
-    out.mods = [...flat(item.implicitMods), ...flat(item.explicitMods)];
-    if (item.craftedMods?.length) out.craftedMods = flat(item.craftedMods);
-    if (item.fracturedMods?.length) out.fracturedMods = flat(item.fracturedMods);
+    // CN PoE1 returns mod objects ({description, domain, hash, flags, mods:[{tier}]}) often all inside
+    // `explicitMods` with `domain: "crafted"` / `hash: "stat.crafted.*"` / `flags.crafted`.
+    // Route each mod to its true channel so downstream screens distinguish native vs crafted/fractured mods.
+    const textOf = (m) => (typeof m === 'string' ? m : m?.description) || null;
+    const flat = (list) => (list || []).map(textOf).filter(Boolean);
+    const implicitMods = flat(item.implicitMods);
+    const explicitMods = [];
+    const craftedMods = flat(item.craftedMods);
+    const fracturedMods = flat(item.fracturedMods);
+    const enchantMods = flat(item.enchantMods);
+    const runeMods = flat(item.runeMods);
+    for (const m of item.explicitMods || []) {
+      const txt = textOf(m);
+      if (!txt) continue;
+      const domain = typeof m === 'object' && m ? String(m.domain || '').toLowerCase() : '';
+      const hash = typeof m === 'object' && m ? String(m.hash || '').toLowerCase() : '';
+      const flags = typeof m === 'object' && m && m.flags && typeof m.flags === 'object' ? m.flags : {};
+      if (domain === 'crafted' || flags.crafted === true || hash.startsWith('stat.crafted.')) {
+        if (!craftedMods.includes(txt)) craftedMods.push(txt);
+      } else if (domain === 'fractured' || flags.fractured === true || hash.startsWith('stat.fractured.')) {
+        if (!fracturedMods.includes(txt)) fracturedMods.push(txt);
+      } else {
+        explicitMods.push(txt);
+      }
+    }
+    out.mods = [...implicitMods, ...explicitMods];
+    if (implicitMods.length) out.implicitMods = implicitMods;
+    if (explicitMods.length) out.explicitMods = explicitMods;
+    if (craftedMods.length) out.craftedMods = craftedMods;
+    if (fracturedMods.length) out.fracturedMods = fracturedMods;
+    if (enchantMods.length) out.enchantMods = enchantMods;
+    if (runeMods.length) out.runeMods = runeMods;
+    const affixes = extractAffixSummary(item, rarity);
+    if (affixes) out.affixes = affixes;
     out.properties = (item.properties || []).map((p) => ({ name: p.name, value: p.values?.map((v) => v[0]).join(' ') }));
   }
   for (const key of Object.keys(out)) if (out[key] === undefined || out[key] === null) delete out[key];

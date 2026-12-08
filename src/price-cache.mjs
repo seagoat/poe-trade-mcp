@@ -55,8 +55,25 @@ export function summarizeListingCurrencies(listings = []) {
   return out;
 }
 
+function stripEmpty(value) {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    const cleaned = value.map(stripEmpty).filter((v) => v !== undefined);
+    return cleaned.length > 0 ? cleaned : undefined;
+  }
+  const out = {};
+  for (const k of Object.keys(value).sort()) {
+    const v = stripEmpty(value[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function makeSearchCacheKey({ game, league, query, sort }) {
-  const canonical = stableStringify({ game, league, query, sort: sort || { price: 'asc' } });
+  const cleanQuery = stripEmpty(query) ?? {};
+  const cleanSort = stripEmpty(sort) ?? { price: 'asc' };
+  const canonical = stableStringify({ game, league, query: cleanQuery, sort: cleanSort });
   return crypto.createHash('sha1').update(canonical).digest('hex').slice(0, 20);
 }
 

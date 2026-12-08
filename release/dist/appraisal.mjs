@@ -43545,11 +43545,30 @@ var here3 = path6.dirname(fileURLToPath3(import.meta.url));
 var CACHE_DIR2 = path6.join(here3, "cache");
 var ENDPOINT = "https://poecurrency.top/api/summary";
 var USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-var CACHE_SCHEMA = 3;
+var CACHE_SCHEMA = 4;
 var SEASON_CACHE_FILE = path6.join(CACHE_DIR2, "seasons.json");
 var GAME_VERSIONS = { poe1: 1, poe2: 2 };
 function gameVersion(game = "poe1") {
   return GAME_VERSIONS[game] ?? GAME_VERSIONS.poe1;
+}
+function baseCurrencyInfo(tableOrVersion = 1) {
+  const isPoe2 = tableOrVersion === 2 || tableOrVersion === "poe2" || typeof tableOrVersion === "object" && tableOrVersion !== null && (Number(tableOrVersion.version) === 2 || tableOrVersion.game === "poe2" || tableOrVersion.baseUnit === "e");
+  if (isPoe2) {
+    return {
+      unit: "e",
+      code: "exalted",
+      short: "E",
+      nameCn: "\u5D07\u9AD8\u77F3",
+      nameEn: "Exalted Orb"
+    };
+  }
+  return {
+    unit: "c",
+    code: "chaos",
+    short: "C",
+    nameCn: "\u6DF7\u6C8C\u77F3",
+    nameEn: "Chaos Orb"
+  };
 }
 function resolveSeason({ league, season } = {}) {
   if (season) return String(season);
@@ -43592,6 +43611,7 @@ function stampAgeHours(stamp, now = Date.now()) {
   return Number(((now - parsed) / 36e5).toFixed(1));
 }
 function normalizeSummary(groups, { version: version3 = 1 } = {}) {
+  const base = baseCurrencyInfo(version3);
   const rows = [];
   for (const group of groups || []) {
     for (const item of group.items || []) {
@@ -43599,7 +43619,7 @@ function normalizeSummary(groups, { version: version3 = 1 } = {}) {
         name: item.item_name,
         en: item.engname || null,
         category: group.category_label || null,
-        unit: item.currency_unit || "c",
+        unit: item.currency_unit || base.unit,
         buy: number7(item.latest_buy1),
         sell: number7(item.latest_sell1),
         buyAvg: number7(item.buy_avg),
@@ -43611,17 +43631,41 @@ function normalizeSummary(groups, { version: version3 = 1 } = {}) {
     }
   }
   const divineRow = rows.find((row) => row.name === "\u795E\u5723\u77F3");
-  const chaosPerDivine = divineRow ? divineRow.unit === "d" ? 1 : divineRow.buy : 0;
+  const basePerDivine = divineRow ? divineRow.unit === "d" ? 1 : divineRow.buy : 0;
   for (const row of rows) {
-    row.chaos = row.unit === "d" ? row.buy * chaosPerDivine : row.buy;
-    row.chaosSell = row.unit === "d" ? row.sell * chaosPerDivine : row.sell;
+    const buyBase = row.unit === "d" ? row.buy * basePerDivine : row.buy;
+    const sellBase = row.unit === "d" ? row.sell * basePerDivine : row.sell;
+    row.base = buyBase;
+    row.baseSell = sellBase;
+    if (base.unit === "c") {
+      row.chaos = buyBase;
+      row.chaosSell = sellBase;
+    } else {
+      row.exalted = buyBase;
+      row.exaltedSell = sellBase;
+    }
   }
-  const chaosRow = rows.find((row) => row.name === "\u6DF7\u6C8C\u77F3");
-  if (chaosRow && !chaosRow.chaos) {
-    chaosRow.chaos = 1;
-    chaosRow.chaosSell = chaosRow.chaosSell || 1;
+  const baseRow = rows.find((row) => row.name === base.nameCn);
+  if (baseRow && !baseRow.base) {
+    baseRow.base = 1;
+    baseRow.baseSell = baseRow.baseSell || 1;
+    if (base.unit === "c") {
+      baseRow.chaos = 1;
+      baseRow.chaosSell = baseRow.chaosSell || 1;
+    } else {
+      baseRow.exalted = 1;
+      baseRow.exaltedSell = baseRow.exaltedSell || 1;
+    }
   }
-  return { rows, chaosPerDivine, version: version3 };
+  return {
+    rows,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
+    basePerDivine,
+    chaosPerDivine: base.unit === "c" ? basePerDivine : 0,
+    exaltedPerDivine: base.unit === "e" ? basePerDivine : 0,
+    version: version3
+  };
 }
 async function loadCurrency({
   game = "poe1",
@@ -43636,7 +43680,7 @@ async function loadCurrency({
   const previous = readJson(file2);
   if (!refresh) {
     const cached4 = readJson(file2, ttlHours);
-    if (cached4 && cached4.game === game) return { ...cached4, cached: true };
+    if (cached4 && cached4.schema === CACHE_SCHEMA && cached4.game === game) return { ...cached4, cached: true };
   }
   const params = new URLSearchParams({ version: String(version3) });
   if (resolvedSeason) params.set("season", resolvedSeason);
@@ -43645,8 +43689,10 @@ async function loadCurrency({
   });
   if (!response.ok) throw new Error(`poecurrency.top returned HTTP ${response.status}`);
   const groups = await response.json();
-  const { rows, chaosPerDivine } = normalizeSummary(groups, { version: version3 });
-  if (previous?.rows?.length >= 100 && rows.length < previous.rows.length * 0.7) {
+  const { rows, baseUnit, baseCurrency, basePerDivine, chaosPerDivine, exaltedPerDivine } = normalizeSummary(groups, {
+    version: version3
+  });
+  if (previous?.schema === CACHE_SCHEMA && previous?.rows?.length >= 100 && rows.length < previous.rows.length * 0.7) {
     return { ...previous, cached: true, partial: true };
   }
   const payload = {
@@ -43654,6 +43700,8 @@ async function loadCurrency({
     source: "poecurrency.top",
     game,
     version: version3,
+    baseUnit,
+    baseCurrency,
     season: resolvedSeason,
     league: league || null,
     fetchedAt: Date.now(),
@@ -43661,7 +43709,9 @@ async function loadCurrency({
     // still being served weeks after its last update (2026-11-14 while the
     // season table was current). Keep both.
     dataUpdatedAt: latestStamp(rows),
+    basePerDivine,
     chaosPerDivine,
+    exaltedPerDivine,
     count: rows.length,
     categories: [...new Set(rows.map((row) => row.category).filter(Boolean))],
     rows
@@ -43672,13 +43722,19 @@ async function loadCurrency({
 }
 function currencyHealth(table) {
   if (!table) return null;
+  const base = baseCurrencyInfo(table);
+  const basePerDivine = table.basePerDivine ?? table.chaosPerDivine ?? 0;
   return {
     game: table.game,
     version: table.version,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
     season: table.season ?? "current",
     league: table.league ?? null,
     count: table.count,
-    chaosPerDivine: table.chaosPerDivine,
+    basePerDivine,
+    chaosPerDivine: base.unit === "c" ? basePerDivine : 0,
+    exaltedPerDivine: base.unit === "e" ? basePerDivine : 0,
     fetchedAt: new Date(table.fetchedAt).toISOString(),
     ageHours: Number(((Date.now() - table.fetchedAt) / 36e5).toFixed(2)),
     dataUpdatedAt: table.dataUpdatedAt ?? null,
@@ -43712,13 +43768,18 @@ function parentHint(table, name) {
   if (!match) return null;
   const parent = lookupCurrency(table, match[1]);
   if (!parent) return null;
+  const base = baseCurrencyInfo(table);
+  const baseVal = parent.base ?? parent.chaos ?? 0;
+  const unitName = parent.unit === "d" ? "\u795E\u5723\u77F3" : parent.unit === "e" ? "\u5D07\u9AD8\u77F3" : base.nameCn;
   return {
     parent: parent.name,
     suffix: match[2],
     buy: parent.buy,
     unit: parent.unit,
-    chaos: Number(parent.chaos.toFixed(4)),
-    note: `\u300C${parent.name}\u300D\u5355\u4EF7 ${parent.buy} ${parent.unit === "d" ? "\u795E\u5723\u77F3" : "\u6DF7\u6C8C\u77F3"}\uFF1B\u788E\u7247\u6309\u5408\u6210\u6BD4\u4F8B\u81EA\u884C\u6298\u7B97\uFF0C\u8868\u91CC\u6CA1\u6709\u788E\u7247\u5355\u4EF7\u3002`
+    base: Number(baseVal.toFixed(4)),
+    baseUnit: base.unit,
+    ...base.unit === "c" ? { chaos: Number(baseVal.toFixed(4)) } : { exalted: Number(baseVal.toFixed(4)) },
+    note: `\u300C${parent.name}\u300D\u5355\u4EF7 ${parent.buy} ${unitName}\uFF1B\u788E\u7247\u6309\u5408\u6210\u6BD4\u4F8B\u81EA\u884C\u6298\u7B97\uFF0C\u8868\u91CC\u6CA1\u6709\u788E\u7247\u5355\u4EF7\u3002`
   };
 }
 function searchCurrency(table, text2, { category, limit = 20 } = {}) {
@@ -43730,28 +43791,53 @@ function searchCurrency(table, text2, { category, limit = 20 } = {}) {
     return row.name.toLowerCase().includes(needle) || String(row.en || "").toLowerCase().includes(needle);
   }).slice(0, limit);
 }
-function formatChaos(table, chaos) {
-  if (!Number.isFinite(chaos) || chaos <= 0) return null;
-  const divine = table?.chaosPerDivine || 0;
-  if (divine > 0 && chaos >= divine * 0.5) {
-    return { amount: Number((chaos / divine).toFixed(2)), currency: "\u795E\u5723\u77F3", chaos: Number(chaos.toFixed(2)) };
+function formatBase(table, amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const base = baseCurrencyInfo(table);
+  const divine = table?.basePerDivine ?? table?.chaosPerDivine ?? 0;
+  const roundedBase = Number(amount.toFixed(2));
+  const baseField = base.unit === "c" ? { chaos: roundedBase } : { exalted: roundedBase };
+  if (divine > 0 && amount >= divine * 0.5) {
+    return {
+      amount: Number((amount / divine).toFixed(2)),
+      currency: "\u795E\u5723\u77F3",
+      base: roundedBase,
+      baseUnit: base.unit,
+      ...baseField
+    };
   }
-  return { amount: Number(chaos.toFixed(2)), currency: "\u6DF7\u6C8C\u77F3", chaos: Number(chaos.toFixed(2)) };
+  return {
+    amount: roundedBase,
+    currency: base.nameCn,
+    base: roundedBase,
+    baseUnit: base.unit,
+    ...baseField
+  };
+}
+function formatChaos(table, value) {
+  return formatBase(table, value);
 }
 function publicRow(table, row) {
-  const price = formatChaos(table, row.chaos);
+  const base = baseCurrencyInfo(table);
+  const baseVal = row.base ?? row.chaos ?? 0;
+  const baseSellVal = row.baseSell ?? row.chaosSell ?? 0;
+  const price = formatBase(table, baseVal);
+  const roundedBase = Number(baseVal.toFixed(4));
   return {
     name: row.name,
     en: row.en,
     category: row.category,
     buy: price,
-    sell: formatChaos(table, row.chaosSell),
-    chaos: Number(row.chaos.toFixed(4)),
+    sell: formatBase(table, baseSellVal),
+    base: roundedBase,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
+    ...base.unit === "c" ? { chaos: roundedBase } : { exalted: roundedBase },
     updatedAt: row.updatedAt,
     anomaly: row.anomaly || void 0,
-    // Sub-0.001c is not a real price for a tradeable orb; it is a data artifact
+    // Sub-0.001 base currency is not a real price for a tradeable orb; it is a data artifact
     // (seen in the standard table: 增幅石 0.000165c). Flag it, do not hide it.
-    suspicious: row.chaos > 0 && row.chaos < 1e-3 ? true : void 0
+    suspicious: baseVal > 0 && baseVal < 1e-3 ? true : void 0
   };
 }
 

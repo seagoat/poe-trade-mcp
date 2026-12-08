@@ -18,6 +18,7 @@ import {
 import { resolveStat, searchItems, searchStats } from './stats.mjs';
 import { compactResult } from './listings.mjs';
 import { buildFreshnessMeta, PriceCacheStore } from './price-cache.mjs';
+import { tryRouteCurrencySearch } from './currency-route.mjs';
 import {
   attachMarketFreshness,
   MyMarketCacheStore,
@@ -141,6 +142,22 @@ export function registerTools(server) {
       } = args;
       const isCn = cfg.baseUrl.includes('qq.com');
       const notes = [];
+      let currencyHint = null;
+      if (isCn) {
+        const routed = await tryRouteCurrencySearch({
+          game,
+          league,
+          leagueExplicit: Boolean(args.league),
+          args,
+          cacheMode: rawCacheMode
+        });
+        if (routed.matched && routed.payload) {
+          return json(routed.payload);
+        }
+        if (routed.suggestions?.length || routed.parent) {
+          currencyHint = routed;
+        }
+      }
       if (isCn && input.status === 'online') {
         // The CN trade site has no "online" option; such queries return 0 hits.
         input.status = 'securable';
@@ -175,12 +192,18 @@ export function registerTools(server) {
         maxAgeSec
       });
 
+      // In prefer_cache mode, do not throw away a fresh cache just because a caller asked
+      // for limit=10 when the cached snapshot stored limit=8 (at least 5 listings is plenty for pricing).
+      const minRequiredListings =
+        cacheMode === 'cache_only'
+          ? 0
+          : Math.min(wanted, 5, cached.entry?.latest?.total || 0);
       const canServeCache =
         cached.found &&
         cached.entry &&
         (cacheMode === 'cache_only' || (cacheMode === 'prefer_cache' && cached.fresh)) &&
         (!includeMods || cached.entry.latest.listings.every((l) => Array.isArray(l.mods))) &&
-        cached.entry.latest.listings.length >= Math.min(wanted, cached.entry.latest.total || 0);
+        cached.entry.latest.listings.length >= minRequiredListings;
 
       if (cacheMode === 'cache_only' && !cached.found) {
         return json({
@@ -256,6 +279,16 @@ export function registerTools(server) {
       const shareUrl = webUrl(cfg, league, code, game);
       const summaryText = summarizeQuery(built.query, catalog);
       const compactListings = details.map((entry) => compactResult(entry, { catalog, includeMods }));
+      if ((payload.total ?? 0) === 0 && currencyHint) {
+        if (currencyHint.suggestions?.length) {
+          notes.push(
+            `网页市集无结果；国服通货行情库发现相近名称：${currencyHint.suggestions.join('、')}（可改用准确名称直接重查）。`
+          );
+        }
+        if (currencyHint.parent?.note) {
+          notes.push(`通货行情库父物品参考：${currencyHint.parent.note}`);
+        }
+      }
       const stored = priceCache.record({
         game,
         league,

@@ -1196,10 +1196,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path6) {
-  if (!path6)
+function getElementAtPath(obj, path7) {
+  if (!path7)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path7.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1539,11 +1539,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path6, issues) {
+function prefixIssues(path7, issues) {
   return issues.map((iss) => {
     var _a5;
     (_a5 = iss).path ?? (_a5.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path7);
     return iss;
   });
 }
@@ -2004,16 +2004,16 @@ function flattenError(error63, mapper = (issue3) => issue3.message) {
 }
 function formatError(error63, mapper = (issue3) => issue3.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path6 = []) => {
+  const processError = (error64, path7 = []) => {
     for (const issue3 of error64.issues) {
       if (issue3.code === "invalid_union" && issue3.errors.length) {
-        issue3.errors.map((issues) => processError({ issues }, [...path6, ...issue3.path]));
+        issue3.errors.map((issues) => processError({ issues }, [...path7, ...issue3.path]));
       } else if (issue3.code === "invalid_key") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else if (issue3.code === "invalid_element") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else {
-        const fullpath = [...path6, ...issue3.path];
+        const fullpath = [...path7, ...issue3.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue3));
         } else {
@@ -11377,9 +11377,9 @@ var rev2026Codec = {
     });
     const parsed = buildSchemas2026().RequestMetaEnvelopeSchema.safeParse(meta4);
     if (!parsed.success) for (const issue3 of parsed.error.issues) {
-      const path6 = issue3.path.map(String);
-      const key = path6.length > 0 ? path6.join(".") : "_meta";
-      if (path6.length === 1 && issues.some((existing) => existing.key === key && existing.problem === "missing")) continue;
+      const path7 = issue3.path.map(String);
+      const key = path7.length > 0 ? path7.join(".") : "_meta";
+      if (path7.length === 1 && issues.some((existing) => existing.key === key && existing.problem === "missing")) continue;
       issues.push({
         key,
         problem: issue3.message
@@ -11706,17 +11706,17 @@ function scanXMcpHeaderDeclarations(inputSchema) {
   const declarations = [];
   const seenLower = /* @__PURE__ */ new Map();
   let numberFault;
-  const visit2 = (node3, path6, reachable) => {
+  const visit2 = (node3, path7, reachable) => {
     if (node3 === null || typeof node3 !== "object") return void 0;
     const schema = node3;
     if (X_MCP_HEADER_KEY in schema) {
-      if (!reachable || path6.length === 0) return `${pathName(path6)}: x-mcp-header is only permitted on properties statically reachable via a chain of 'properties' keys (not under items, additionalProperties, oneOf/anyOf/allOf/not, if/then/else, or $ref)`;
+      if (!reachable || path7.length === 0) return `${pathName(path7)}: x-mcp-header is only permitted on properties statically reachable via a chain of 'properties' keys (not under items, additionalProperties, oneOf/anyOf/allOf/not, if/then/else, or $ref)`;
       const raw = schema[X_MCP_HEADER_KEY];
-      if (typeof raw !== "string" || raw.length === 0) return `${pathName(path6)}: x-mcp-header MUST be a non-empty string`;
-      if (!RFC9110_TOKEN.test(raw)) return `${pathName(path6)}: x-mcp-header '${raw}' is not a valid RFC 9110 token (no spaces, control characters or HTTP delimiters)`;
+      if (typeof raw !== "string" || raw.length === 0) return `${pathName(path7)}: x-mcp-header MUST be a non-empty string`;
+      if (!RFC9110_TOKEN.test(raw)) return `${pathName(path7)}: x-mcp-header '${raw}' is not a valid RFC 9110 token (no spaces, control characters or HTTP delimiters)`;
       const type = typeof schema.type === "string" ? schema.type : void 0;
       if (type === void 0 || !PERMITTED_X_MCP_HEADER_TYPES.has(type)) {
-        const fault$1 = `${pathName(path6)}: x-mcp-header is only permitted on primitive-typed properties (string, integer, boolean); got ${type ?? "<none>"}`;
+        const fault$1 = `${pathName(path7)}: x-mcp-header is only permitted on primitive-typed properties (string, integer, boolean); got ${type ?? "<none>"}`;
         if (type !== "number") return fault$1;
         numberFault ??= fault$1;
       }
@@ -11725,14 +11725,14 @@ function scanXMcpHeaderDeclarations(inputSchema) {
       if (prior !== void 0) return `x-mcp-header '${raw}' is not case-insensitively unique (also declared as '${prior}')`;
       seenLower.set(lower, raw);
       declarations.push({
-        path: path6,
+        path: path7,
         headerName: raw,
         type
       });
     }
     const properties = schema.properties;
     if (properties !== null && typeof properties === "object") for (const [key, child] of Object.entries(properties)) {
-      const fault$1 = visit2(child, [...path6, key], reachable);
+      const fault$1 = visit2(child, [...path7, key], reachable);
       if (fault$1 !== void 0) return fault$1;
     }
     for (const k of NON_REACHABLE_SUBSCHEMA_KEYWORDS) {
@@ -11740,7 +11740,7 @@ function scanXMcpHeaderDeclarations(inputSchema) {
       if (sub === void 0) continue;
       const branches = Array.isArray(sub) ? sub : sub !== null && typeof sub === "object" && OBJECT_VALUED_SUBSCHEMA_KEYWORDS.has(k) ? Object.values(sub) : [sub];
       for (const branch of branches) {
-        const fault$1 = visit2(branch, [...path6, `<${k}>`], false);
+        const fault$1 = visit2(branch, [...path7, `<${k}>`], false);
         if (fault$1 !== void 0) return fault$1;
       }
     }
@@ -11785,8 +11785,8 @@ var OBJECT_VALUED_SUBSCHEMA_KEYWORDS = /* @__PURE__ */ new Set([
   "$defs",
   "definitions"
 ]);
-function pathName(path6) {
-  return path6.length === 0 ? "<root>" : path6.join(".");
+function pathName(path7) {
+  return path7.length === 0 ? "<root>" : path7.join(".");
 }
 var HEADER_MISMATCH_ERROR_CODE = -32020;
 var INBOUND_VALIDATION_LADDER = [
@@ -12078,7 +12078,7 @@ var PROPERTY_KEYS_BY_TYPE = {
   array: shapeKeys([UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema])
 };
 var SUPPORTED_STRING_FORMATS = new Set(StringSchemaSchema.shape.format.unwrap().options);
-function walkProperty(node3, path6, vendor, unsupported) {
+function walkProperty(node3, path7, vendor, unsupported) {
   if (!isJsonObject(node3)) return node3;
   const allowedKeys = typeof node3.type === "string" && Object.hasOwn(PROPERTY_KEYS_BY_TYPE, node3.type) ? PROPERTY_KEYS_BY_TYPE[node3.type] : void 0;
   if (allowedKeys === void 0) return node3;
@@ -12086,8 +12086,8 @@ function walkProperty(node3, path6, vendor, unsupported) {
   for (const [key, value] of Object.entries(node3)) if (allowedKeys.has(key) || isAnnotationOnlyJsonSchemaKeyword(key)) pruned[key] = value;
   else if (key === "pattern" && node3.type === "string" && typeof node3.format === "string") {
     if (!SUPPORTED_STRING_FORMATS.has(node3.format)) pruned[key] = value;
-    else if (typeof value !== "string" || !isLibraryFormatPattern(node3.format, value, vendor)) unsupported.push(`${path6}.${key}`);
-  } else unsupported.push(`${path6}.${key}`);
+    else if (typeof value !== "string" || !isLibraryFormatPattern(node3.format, value, vendor)) unsupported.push(`${path7}.${key}`);
+  } else unsupported.push(`${path7}.${key}`);
   return pruned;
 }
 function walkRequestedSchema(converted, vendor) {
@@ -12104,11 +12104,11 @@ function describeUnsupportedProperties(pruned, fallback) {
   const offenders = Object.entries(pruned.properties).filter(([, node3]) => !parseSchema(PrimitiveSchemaDefinitionSchema, node3).success).map(([name]) => `properties.${name}`);
   return offenders.length > 0 ? offenders.join(", ") : fallback;
 }
-function findDroppedConstraintPaths(original, parsed, path6 = "") {
-  if (Array.isArray(original) && Array.isArray(parsed)) return original.flatMap((item, index) => findDroppedConstraintPaths(item, parsed[index], `${path6}[${index}]`));
+function findDroppedConstraintPaths(original, parsed, path7 = "") {
+  if (Array.isArray(original) && Array.isArray(parsed)) return original.flatMap((item, index) => findDroppedConstraintPaths(item, parsed[index], `${path7}[${index}]`));
   if (!isJsonObject(original) || !isJsonObject(parsed)) return [];
   return Object.entries(original).flatMap(([key, value]) => {
-    const childPath = path6 ? `${path6}.${key}` : key;
+    const childPath = path7 ? `${path7}.${key}` : key;
     if (!Object.prototype.hasOwnProperty.call(parsed, key)) return isAnnotationOnlyJsonSchemaKeyword(key) ? [] : [childPath];
     return findDroppedConstraintPaths(value, parsed[key], childPath);
   });
@@ -16249,8 +16249,8 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     for (let i = 0; i < str.length; i++) if (str[i] === token) ind++;
     return ind;
   }
-  function removeDotSegments(path6) {
-    let input2 = path6;
+  function removeDotSegments(path7) {
+    let input2 = path7;
     const output2 = [];
     let nextSlash = -1;
     let len = 0;
@@ -16588,8 +16588,8 @@ var require_schemes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     }
     if (wsComponent.resourceName) {
       const queryIndex = wsComponent.resourceName.indexOf("?");
-      const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-      wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
+      const path7 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+      wsComponent.path = path7 && path7 !== "/" ? path7 : void 0;
       wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
       wsComponent.resourceName = void 0;
     }
@@ -20692,11 +20692,11 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     if (!f) throw new Error(`Unknown format "${name}"`);
     return f;
   };
-  function addFormats2(ajv, list, fs6, exportName) {
+  function addFormats2(ajv, list, fs7, exportName) {
     var _a5;
     var _b;
     (_a5 = (_b = ajv.opts.code).formats) !== null && _a5 !== void 0 || (_b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`);
-    for (const f of list) ajv.addFormat(f, fs6[f]);
+    for (const f of list) ajv.addFormat(f, fs7[f]);
   }
   module.exports = exports = formatsPlugin;
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -23947,10 +23947,10 @@ function mergeDefs2(...defs) {
 function cloneDef2(schema) {
   return mergeDefs2(schema._zod.def);
 }
-function getElementAtPath2(obj, path6) {
-  if (!path6)
+function getElementAtPath2(obj, path7) {
+  if (!path7)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path7.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject2(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -24290,11 +24290,11 @@ function explicitlyAborted2(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues2(path6, issues) {
+function prefixIssues2(path7, issues) {
   return issues.map((iss) => {
     var _a5;
     (_a5 = iss).path ?? (_a5.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path7);
     return iss;
   });
 }
@@ -24756,16 +24756,16 @@ function flattenError2(error63, mapper = (issue3) => issue3.message) {
 }
 function formatError2(error63, mapper = (issue3) => issue3.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path6 = []) => {
+  const processError = (error64, path7 = []) => {
     for (const issue3 of error64.issues) {
       if (issue3.code === "invalid_union" && issue3.errors.length) {
-        issue3.errors.map((issues) => processError({ issues }, [...path6, ...issue3.path]));
+        issue3.errors.map((issues) => processError({ issues }, [...path7, ...issue3.path]));
       } else if (issue3.code === "invalid_key") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else if (issue3.code === "invalid_element") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else {
-        const fullpath = [...path6, ...issue3.path];
+        const fullpath = [...path7, ...issue3.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue3));
         } else {
@@ -24804,17 +24804,17 @@ function formatError2(error63, mapper = (issue3) => issue3.message) {
 }
 function treeifyError2(error63, mapper = (issue3) => issue3.message) {
   const result = { errors: [] };
-  const processError = (error64, path6 = []) => {
+  const processError = (error64, path7 = []) => {
     var _a5;
     for (const issue3 of error64.issues) {
       if (issue3.code === "invalid_union" && issue3.errors.length) {
-        issue3.errors.map((issues) => processError({ issues }, [...path6, ...issue3.path]));
+        issue3.errors.map((issues) => processError({ issues }, [...path7, ...issue3.path]));
       } else if (issue3.code === "invalid_key") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else if (issue3.code === "invalid_element") {
-        processError({ issues: issue3.issues }, [...path6, ...issue3.path]);
+        processError({ issues: issue3.issues }, [...path7, ...issue3.path]);
       } else {
-        const fullpath = [...path6, ...issue3.path];
+        const fullpath = [...path7, ...issue3.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue3));
           continue;
@@ -24853,8 +24853,8 @@ function treeifyError2(error63, mapper = (issue3) => issue3.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path6 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path6) {
+  const path7 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path7) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -32483,8 +32483,8 @@ function ko_default() {
 var capitalizeFirstCharacter = (text2) => {
   return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
-function getUnitTypeFromNumber(number7) {
-  const abs = Math.abs(number7);
+function getUnitTypeFromNumber(number8) {
+  const abs = Math.abs(number8);
   const last = abs % 10;
   const last2 = abs % 100;
   if (last2 >= 11 && last2 <= 19 || last === 0)
@@ -41992,13 +41992,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path6 = ref.slice(1).split("/").filter(Boolean);
-  if (path6.length === 0) {
+  const path7 = ref.slice(1).split("/").filter(Boolean);
+  if (path7.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path6[0] === defsKey) {
-    const key = path6[1] === void 0 ? void 0 : decodeJSONPointerSegment(path6[1]);
+  if (path7[0] === defsKey) {
+    const key = path7[1] === void 0 ? void 0 : decodeJSONPointerSegment(path7[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -43137,8 +43137,8 @@ function validateQuery(query, catalog) {
 }
 function webUrl(cfg, league, code, game) {
   const profile = resolveGame(cfg, game);
-  const path6 = String(profile.web || "/trade/search/{league}/{code}").replace("{league}", encodeURIComponent(league)).replace("{code}", code);
-  return `${cfg.baseUrl}${path6}`;
+  const path7 = String(profile.web || "/trade/search/{league}/{code}").replace("{league}", encodeURIComponent(league)).replace("{code}", code);
+  return `${cfg.baseUrl}${path7}`;
 }
 
 // src/stats.mjs
@@ -43302,6 +43302,56 @@ function formatPrice(catalog, price) {
   const text2 = currencyText(catalog, price.currency);
   return `${price.amount} ${text2}`;
 }
+function extractAffixSummary(item, rarity) {
+  if (rarity !== "rare" && rarity !== "magic") return null;
+  let prefixes = 0;
+  let suffixes = 0;
+  let counted = false;
+  const ext = item?.extended?.mods;
+  if (ext && typeof ext === "object") {
+    for (const bucket of ["explicit", "crafted", "fractured", "desecrated"]) {
+      for (const m of ext[bucket] || []) {
+        const tier = String(m?.tier || "").trim();
+        if (/^P\d+/i.test(tier)) {
+          prefixes++;
+          counted = true;
+        } else if (/^S\d+/i.test(tier)) {
+          suffixes++;
+          counted = true;
+        }
+      }
+    }
+  }
+  if (!counted) {
+    for (const key of ["explicitMods", "craftedMods", "fracturedMods", "desecratedMods"]) {
+      for (const entry of item?.[key] || []) {
+        if (!entry || typeof entry !== "object") continue;
+        const modList = Array.isArray(entry.mods) ? entry.mods : [];
+        for (const m of modList) {
+          const tier = String(m?.tier || "").trim();
+          if (/^P\d+/i.test(tier)) {
+            prefixes++;
+            counted = true;
+          } else if (/^S\d+/i.test(tier)) {
+            suffixes++;
+            counted = true;
+          }
+        }
+      }
+    }
+  }
+  if (!counted) return null;
+  const typeText = `${item.baseType || ""} ${item.typeLine || ""}`;
+  const isJewel = /珠宝|Jewel|蓝玉|翡翠|红玉|宝钻/i.test(typeText) && !/星团/i.test(typeText);
+  const maxEach = rarity === "magic" ? 1 : isJewel ? 2 : 3;
+  return {
+    prefixes,
+    suffixes,
+    maxEach,
+    openPrefixes: Math.max(0, maxEach - prefixes),
+    openSuffixes: Math.max(0, maxEach - suffixes)
+  };
+}
 function compactResult(entry, { catalog, includeMods = false, includeSeller = true } = {}) {
   if (!entry) return null;
   const item = entry.item || {};
@@ -43328,10 +43378,37 @@ function compactResult(entry, { catalog, includeMods = false, includeSeller = tr
   };
   if (includeSeller) out.seller = listing.account?.name || null;
   if (includeMods) {
-    const flat = (list) => (list || []).map((m) => typeof m === "string" ? m : m?.description).filter(Boolean);
-    out.mods = [...flat(item.implicitMods), ...flat(item.explicitMods)];
-    if (item.craftedMods?.length) out.craftedMods = flat(item.craftedMods);
-    if (item.fracturedMods?.length) out.fracturedMods = flat(item.fracturedMods);
+    const textOf = (m) => (typeof m === "string" ? m : m?.description) || null;
+    const flat = (list) => (list || []).map(textOf).filter(Boolean);
+    const implicitMods = flat(item.implicitMods);
+    const explicitMods = [];
+    const craftedMods = flat(item.craftedMods);
+    const fracturedMods = flat(item.fracturedMods);
+    const enchantMods = flat(item.enchantMods);
+    const runeMods = flat(item.runeMods);
+    for (const m of item.explicitMods || []) {
+      const txt = textOf(m);
+      if (!txt) continue;
+      const domain2 = typeof m === "object" && m ? String(m.domain || "").toLowerCase() : "";
+      const hash2 = typeof m === "object" && m ? String(m.hash || "").toLowerCase() : "";
+      const flags = typeof m === "object" && m && m.flags && typeof m.flags === "object" ? m.flags : {};
+      if (domain2 === "crafted" || flags.crafted === true || hash2.startsWith("stat.crafted.")) {
+        if (!craftedMods.includes(txt)) craftedMods.push(txt);
+      } else if (domain2 === "fractured" || flags.fractured === true || hash2.startsWith("stat.fractured.")) {
+        if (!fracturedMods.includes(txt)) fracturedMods.push(txt);
+      } else {
+        explicitMods.push(txt);
+      }
+    }
+    out.mods = [...implicitMods, ...explicitMods];
+    if (implicitMods.length) out.implicitMods = implicitMods;
+    if (explicitMods.length) out.explicitMods = explicitMods;
+    if (craftedMods.length) out.craftedMods = craftedMods;
+    if (fracturedMods.length) out.fracturedMods = fracturedMods;
+    if (enchantMods.length) out.enchantMods = enchantMods;
+    if (runeMods.length) out.runeMods = runeMods;
+    const affixes = extractAffixSummary(item, rarity);
+    if (affixes) out.affixes = affixes;
     out.properties = (item.properties || []).map((p) => ({ name: p.name, value: p.values?.map((v) => v[0]).join(" ") }));
   }
   for (const key of Object.keys(out)) if (out[key] === void 0 || out[key] === null) delete out[key];
@@ -43375,8 +43452,24 @@ function summarizeListingCurrencies(listings = []) {
   }
   return out;
 }
+function stripEmpty(value) {
+  if (value === null || value === void 0) return void 0;
+  if (typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const cleaned = value.map(stripEmpty).filter((v) => v !== void 0);
+    return cleaned.length > 0 ? cleaned : void 0;
+  }
+  const out = {};
+  for (const k of Object.keys(value).sort()) {
+    const v = stripEmpty(value[k]);
+    if (v !== void 0) out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : void 0;
+}
 function makeSearchCacheKey({ game, league, query, sort }) {
-  const canonical = stableStringify({ game, league, query, sort: sort || { price: "asc" } });
+  const cleanQuery = stripEmpty(query) ?? {};
+  const cleanSort = stripEmpty(sort) ?? { price: "asc" };
+  const canonical = stableStringify({ game, league, query: cleanQuery, sort: cleanSort });
   return crypto3.createHash("sha1").update(canonical).digest("hex").slice(0, 20);
 }
 var PriceCacheStore = class {
@@ -43491,9 +43584,463 @@ function buildFreshnessMeta({ source, fetchedAt, ageSec, maxAgeSec, cacheMode, h
   };
 }
 
-// src/my-market.mjs
+// appraisal/currency.mjs
+init_util();
 import fs5 from "node:fs";
 import path5 from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+var here2 = path5.dirname(fileURLToPath2(import.meta.url));
+var CACHE_DIR = path5.join(here2, "cache");
+var ENDPOINT = "https://poecurrency.top/api/summary";
+var USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+var CACHE_SCHEMA = 4;
+var SEASON_CACHE_FILE = path5.join(CACHE_DIR, "seasons.json");
+var GAME_VERSIONS = { poe1: 1, poe2: 2 };
+function gameVersion(game = "poe1") {
+  return GAME_VERSIONS[game] ?? GAME_VERSIONS.poe1;
+}
+function baseCurrencyInfo(tableOrVersion = 1) {
+  const isPoe2 = tableOrVersion === 2 || tableOrVersion === "poe2" || typeof tableOrVersion === "object" && tableOrVersion !== null && (Number(tableOrVersion.version) === 2 || tableOrVersion.game === "poe2" || tableOrVersion.baseUnit === "e");
+  if (isPoe2) {
+    return {
+      unit: "e",
+      code: "exalted",
+      short: "E",
+      nameCn: "\u5D07\u9AD8\u77F3",
+      nameEn: "Exalted Orb"
+    };
+  }
+  return {
+    unit: "c",
+    code: "chaos",
+    short: "C",
+    nameCn: "\u6DF7\u6C8C\u77F3",
+    nameEn: "Chaos Orb"
+  };
+}
+function resolveSeason({ league, season } = {}) {
+  if (season) return String(season);
+  const name = String(league || "");
+  if (/永久|standard/i.test(name)) return "standard";
+  return null;
+}
+function currencyCacheFile(game, season) {
+  return path5.join(CACHE_DIR, `currency-${game}-${season || "current"}.json`);
+}
+function readJson(file2, ttlHours) {
+  try {
+    const cached4 = JSON.parse(fs5.readFileSync(file2, "utf8"));
+    if (ttlHours !== void 0) {
+      const ageHours = (Date.now() - cached4.fetchedAt) / 36e5;
+      if (ageHours > ttlHours) return null;
+    }
+    return cached4;
+  } catch {
+    return null;
+  }
+}
+function number7(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+function latestStamp(rows) {
+  let newest = null;
+  for (const row of rows) {
+    const stamp = row.updatedAt;
+    if (!stamp) continue;
+    if (!newest || stamp > newest) newest = stamp;
+  }
+  return newest;
+}
+function stampAgeHours(stamp, now = Date.now()) {
+  if (!stamp) return null;
+  const parsed = Date.parse(`${String(stamp).replace(" ", "T")}+08:00`);
+  if (!Number.isFinite(parsed)) return null;
+  return Number(((now - parsed) / 36e5).toFixed(1));
+}
+function normalizeSummary(groups, { version: version3 = 1 } = {}) {
+  const base = baseCurrencyInfo(version3);
+  const rows = [];
+  for (const group of groups || []) {
+    for (const item of group.items || []) {
+      rows.push({
+        name: item.item_name,
+        en: item.engname || null,
+        category: group.category_label || null,
+        unit: item.currency_unit || base.unit,
+        buy: number7(item.latest_buy1),
+        sell: number7(item.latest_sell1),
+        buyAvg: number7(item.buy_avg),
+        sellAvg: number7(item.sell_avg),
+        updatedAt: item.latest_datetime || null,
+        anomaly: item.error === true,
+        errorInfo: item.error_info || null
+      });
+    }
+  }
+  const divineRow = rows.find((row) => row.name === "\u795E\u5723\u77F3");
+  const basePerDivine = divineRow ? divineRow.unit === "d" ? 1 : divineRow.buy : 0;
+  for (const row of rows) {
+    const buyBase = row.unit === "d" ? row.buy * basePerDivine : row.buy;
+    const sellBase = row.unit === "d" ? row.sell * basePerDivine : row.sell;
+    row.base = buyBase;
+    row.baseSell = sellBase;
+    if (base.unit === "c") {
+      row.chaos = buyBase;
+      row.chaosSell = sellBase;
+    } else {
+      row.exalted = buyBase;
+      row.exaltedSell = sellBase;
+    }
+  }
+  const baseRow = rows.find((row) => row.name === base.nameCn);
+  if (baseRow && !baseRow.base) {
+    baseRow.base = 1;
+    baseRow.baseSell = baseRow.baseSell || 1;
+    if (base.unit === "c") {
+      baseRow.chaos = 1;
+      baseRow.chaosSell = baseRow.chaosSell || 1;
+    } else {
+      baseRow.exalted = 1;
+      baseRow.exaltedSell = baseRow.exaltedSell || 1;
+    }
+  }
+  return {
+    rows,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
+    basePerDivine,
+    chaosPerDivine: base.unit === "c" ? basePerDivine : 0,
+    exaltedPerDivine: base.unit === "e" ? basePerDivine : 0,
+    version: version3
+  };
+}
+async function loadCurrency({
+  game = "poe1",
+  league,
+  season,
+  refresh = false,
+  ttlHours = 6
+} = {}) {
+  const resolvedSeason = resolveSeason({ league, season });
+  const version3 = gameVersion(game);
+  const file2 = currencyCacheFile(game, resolvedSeason);
+  const previous = readJson(file2);
+  if (!refresh) {
+    const cached4 = readJson(file2, ttlHours);
+    if (cached4 && cached4.schema === CACHE_SCHEMA && cached4.game === game) return { ...cached4, cached: true };
+  }
+  const params = new URLSearchParams({ version: String(version3) });
+  if (resolvedSeason) params.set("season", resolvedSeason);
+  const response = await fetch(`${ENDPOINT}?${params}`, {
+    headers: { "user-agent": USER_AGENT, accept: "application/json" }
+  });
+  if (!response.ok) throw new Error(`poecurrency.top returned HTTP ${response.status}`);
+  const groups = await response.json();
+  const { rows, baseUnit, baseCurrency, basePerDivine, chaosPerDivine, exaltedPerDivine } = normalizeSummary(groups, {
+    version: version3
+  });
+  if (previous?.schema === CACHE_SCHEMA && previous?.rows?.length >= 100 && rows.length < previous.rows.length * 0.7) {
+    return { ...previous, cached: true, partial: true };
+  }
+  const payload = {
+    schema: CACHE_SCHEMA,
+    source: "poecurrency.top",
+    game,
+    version: version3,
+    baseUnit,
+    baseCurrency,
+    season: resolvedSeason,
+    league: league || null,
+    fetchedAt: Date.now(),
+    // Cache age and data age are different things: the permanent table was
+    // still being served weeks after its last update (2026-11-14 while the
+    // season table was current). Keep both.
+    dataUpdatedAt: latestStamp(rows),
+    basePerDivine,
+    chaosPerDivine,
+    exaltedPerDivine,
+    count: rows.length,
+    categories: [...new Set(rows.map((row) => row.category).filter(Boolean))],
+    rows
+  };
+  fs5.mkdirSync(CACHE_DIR, { recursive: true });
+  fs5.writeFileSync(file2, JSON.stringify(payload));
+  return { ...payload, cached: false };
+}
+function currencyHealth(table) {
+  if (!table) return null;
+  const base = baseCurrencyInfo(table);
+  const basePerDivine = table.basePerDivine ?? table.chaosPerDivine ?? 0;
+  return {
+    game: table.game,
+    version: table.version,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
+    season: table.season ?? "current",
+    league: table.league ?? null,
+    count: table.count,
+    basePerDivine,
+    chaosPerDivine: base.unit === "c" ? basePerDivine : 0,
+    exaltedPerDivine: base.unit === "e" ? basePerDivine : 0,
+    fetchedAt: new Date(table.fetchedAt).toISOString(),
+    ageHours: Number(((Date.now() - table.fetchedAt) / 36e5).toFixed(2)),
+    dataUpdatedAt: table.dataUpdatedAt ?? null,
+    dataAgeHours: table.dataUpdatedAt ? stampAgeHours(table.dataUpdatedAt) : null,
+    cached: Boolean(table.cached),
+    partial: Boolean(table.partial),
+    // The permanent table can be weeks stale; say so instead of implying live.
+    staleData: table.dataUpdatedAt ? (stampAgeHours(table.dataUpdatedAt) ?? 0) > 24 : null
+  };
+}
+function lookupCurrency(table, name) {
+  if (!table?.rows?.length || !name) return null;
+  const needle = String(name).trim();
+  const exact = table.rows.find((row) => row.name === needle);
+  if (exact) return exact;
+  const lower = needle.toLowerCase();
+  return table.rows.find((row) => String(row.en || "").toLowerCase() === lower) || null;
+}
+function suggestCurrency(table, name, limit = 3) {
+  if (!table?.rows?.length || !name) return [];
+  const strip = (text2) => String(text2).replace(/[的之匠]/g, "");
+  const target = strip(name);
+  return table.rows.map((row) => ({ row, score: similarity(target, strip(row.name)) })).filter((entry) => entry.score >= 0.4).sort((a, b) => b.score - a.score).slice(0, limit).map((entry) => entry.row.name);
+}
+function parentHint(table, name) {
+  const match = String(name || "").match(/^(.+?)(碎片|裂片)$/);
+  if (!match) return null;
+  const parent = lookupCurrency(table, match[1]);
+  if (!parent) return null;
+  const base = baseCurrencyInfo(table);
+  const baseVal = parent.base ?? parent.chaos ?? 0;
+  const unitName = parent.unit === "d" ? "\u795E\u5723\u77F3" : parent.unit === "e" ? "\u5D07\u9AD8\u77F3" : base.nameCn;
+  return {
+    parent: parent.name,
+    suffix: match[2],
+    buy: parent.buy,
+    unit: parent.unit,
+    base: Number(baseVal.toFixed(4)),
+    baseUnit: base.unit,
+    ...base.unit === "c" ? { chaos: Number(baseVal.toFixed(4)) } : { exalted: Number(baseVal.toFixed(4)) },
+    note: `\u300C${parent.name}\u300D\u5355\u4EF7 ${parent.buy} ${unitName}\uFF1B\u788E\u7247\u6309\u5408\u6210\u6BD4\u4F8B\u81EA\u884C\u6298\u7B97\uFF0C\u8868\u91CC\u6CA1\u6709\u788E\u7247\u5355\u4EF7\u3002`
+  };
+}
+function formatBase(table, amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const base = baseCurrencyInfo(table);
+  const divine = table?.basePerDivine ?? table?.chaosPerDivine ?? 0;
+  const roundedBase = Number(amount.toFixed(2));
+  const baseField = base.unit === "c" ? { chaos: roundedBase } : { exalted: roundedBase };
+  if (divine > 0 && amount >= divine * 0.5) {
+    return {
+      amount: Number((amount / divine).toFixed(2)),
+      currency: "\u795E\u5723\u77F3",
+      base: roundedBase,
+      baseUnit: base.unit,
+      ...baseField
+    };
+  }
+  return {
+    amount: roundedBase,
+    currency: base.nameCn,
+    base: roundedBase,
+    baseUnit: base.unit,
+    ...baseField
+  };
+}
+function publicRow(table, row) {
+  const base = baseCurrencyInfo(table);
+  const baseVal = row.base ?? row.chaos ?? 0;
+  const baseSellVal = row.baseSell ?? row.chaosSell ?? 0;
+  const price = formatBase(table, baseVal);
+  const roundedBase = Number(baseVal.toFixed(4));
+  return {
+    name: row.name,
+    en: row.en,
+    category: row.category,
+    buy: price,
+    sell: formatBase(table, baseSellVal),
+    base: roundedBase,
+    baseUnit: base.unit,
+    baseCurrency: base.nameCn,
+    ...base.unit === "c" ? { chaos: roundedBase } : { exalted: roundedBase },
+    updatedAt: row.updatedAt,
+    anomaly: row.anomaly || void 0,
+    // Sub-0.001 base currency is not a real price for a tradeable orb; it is a data artifact
+    // (seen in the standard table: 增幅石 0.000165c). Flag it, do not hide it.
+    suspicious: baseVal > 0 && baseVal < 1e-3 ? true : void 0
+  };
+}
+
+// src/currency-route.mjs
+function hasEquipmentFilters(args = {}) {
+  if (args.url || args.hash || args.code || args.query) return true;
+  if (args.category || args.rarity) return true;
+  if (args.links != null || args.ilvl != null || typeof args.corrupted === "boolean") return true;
+  if (Array.isArray(args.stats) && args.stats.length > 0) return true;
+  if (args.statGroups && Object.keys(args.statGroups).length > 0) return true;
+  if (args.filters && Object.keys(args.filters).length > 0) return true;
+  return false;
+}
+function extractPureCurrencyCandidate(args = {}) {
+  if (hasEquipmentFilters(args)) return null;
+  const fields = [args.name, args.type, args.term].map((v) => typeof v === "string" ? v.trim() : "").filter(Boolean);
+  if (fields.length === 0) return null;
+  const unique = [...new Set(fields)];
+  if (unique.length > 1) return null;
+  return unique[0];
+}
+function currencyCode3(cnUnit) {
+  if (cnUnit === "\u795E\u5723\u77F3" || cnUnit === "d") return "divine";
+  if (cnUnit === "\u5D07\u9AD8\u77F3" || cnUnit === "e") return "exalted";
+  return "chaos";
+}
+function buildCurrencyExchangeResponse({ game, league, leagueExplicit, table, row, cacheMode }) {
+  const base = baseCurrencyInfo(table || (game === "poe2" ? 2 : 1));
+  const basePerDivine = table.basePerDivine ?? table.chaosPerDivine ?? 0;
+  const baseSellVal = row.baseSell ?? row.chaosSell ?? 0;
+  const pub = publicRow(table, row);
+  const health = currencyHealth(table);
+  const ageHours = row.updatedAt ? stampAgeHours(row.updatedAt) : health?.dataAgeHours ?? null;
+  const ageSec = ageHours != null ? Math.max(0, Math.round(ageHours * 3600)) : null;
+  const mods = [];
+  if (pub.buy) {
+    mods.push(`\u4E70\u4E00\u4EF7\uFF08\u5373\u65F6\u53D8\u73B0\u53C2\u8003\uFF09\uFF1A${pub.buy.amount} ${pub.buy.currency}\uFF08\u6298\u5408 ${pub.base} ${base.nameCn}\uFF09`);
+  }
+  if (pub.sell) {
+    mods.push(`\u5356\u4E00\u4EF7\uFF08\u5373\u65F6\u8D2D\u5165\u53C2\u8003\uFF09\uFF1A${pub.sell.amount} ${pub.sell.currency}\uFF08\u6298\u5408 ${Number(baseSellVal.toFixed(4))} ${base.nameCn}\uFF09`);
+  }
+  if (basePerDivine > 0) {
+    mods.push(`\u5F53\u524D\u795E\u5723\u6C47\u7387\uFF1A1 \u795E\u5723\u77F3 \u2248 ${basePerDivine} ${base.nameCn}`);
+  }
+  if (row.updatedAt) {
+    mods.push(`\u884C\u60C5\u65F6\u95F4\u6233\uFF1A${row.updatedAt}\uFF08${ageHours != null ? `\u7EA6 ${ageHours}h \u524D` : "\u7F13\u5B58"} \xB7 \u6765\u6E90 poecurrency.top\uFF09`);
+  }
+  if (pub.suspicious) mods.push(`\u26A0 \u5355\u4EF7\u6781\u4F4E\uFF08<0.001${base.short}\uFF09\uFF0C\u53EF\u80FD\u4E3A\u4F4E\u6D3B\u8DC3\u6570\u636E\u566A\u70B9`);
+  if (pub.anomaly) mods.push("\u26A0 \u884C\u60C5\u6E90\u6807\u8BB0\u4E3A\u5F02\u5E38\u6CE2\u52A8");
+  const listings = [];
+  if (pub.buy) {
+    listings.push({
+      id: `exchange-buy1-${row.name}`,
+      name: `${row.name}\uFF08\u901A\u8D27\u4EA4\u6613\u6240\xB7\u4E70\u4E00/\u6536\u8D2D\u4EF7\uFF09`,
+      type: row.category || "\u901A\u8D27\u4EA4\u6613\u6240",
+      typeLine: row.name,
+      rarity: "currency",
+      indexed: row.updatedAt || null,
+      price: {
+        amount: pub.buy.amount,
+        currency: currencyCode3(pub.buy.currency),
+        type: "exchange_buy1"
+      },
+      priceAmount: pub.buy.amount,
+      priceCurrency: currencyCode3(pub.buy.currency),
+      seller: { account: "poecurrency.top\uFF08\u56FD\u670D\u901A\u8D27\u4EA4\u6613\u6240\u5FEB\u7167\uFF09", status: "exchange" },
+      mods
+    });
+  }
+  if (pub.sell && (!pub.buy || pub.sell.amount !== pub.buy.amount || pub.sell.currency !== pub.buy.currency)) {
+    listings.push({
+      id: `exchange-sell1-${row.name}`,
+      name: `${row.name}\uFF08\u901A\u8D27\u4EA4\u6613\u6240\xB7\u5356\u4E00/\u6302\u5355\u4EF7\uFF09`,
+      type: row.category || "\u901A\u8D27\u4EA4\u6613\u6240",
+      typeLine: row.name,
+      rarity: "currency",
+      indexed: row.updatedAt || null,
+      price: {
+        amount: pub.sell.amount,
+        currency: currencyCode3(pub.sell.currency),
+        type: "exchange_sell1"
+      },
+      priceAmount: pub.sell.amount,
+      priceCurrency: currencyCode3(pub.sell.currency),
+      seller: { account: "poecurrency.top\uFF08\u56FD\u670D\u901A\u8D27\u4EA4\u6613\u6240\u5FEB\u7167\uFF09", status: "exchange" },
+      mods
+    });
+  }
+  const buyText = pub.buy ? `\u4E70\u4E00 ${pub.buy.amount}${pub.buy.currency}(${pub.base}${base.short})` : "\u65E0\u4E70\u4E00";
+  const sellText = pub.sell ? `\u5356\u4E00 ${pub.sell.amount}${pub.sell.currency}` : "\u65E0\u5356\u4E00";
+  const notes = [
+    `\u5DF2\u7531 poe-trade-mcp \u81EA\u52A8\u5206\u6D41\u81F3\u56FD\u670D\u901A\u8D27\u4EA4\u6613\u6240\u884C\u60C5\u5E93 (poecurrency.top \xB7 ${row.category || "\u901A\u8D27"})\uFF1B\u56FD\u670D\u7F51\u9875\u5E02\u96C6\u4E0D\u6302\u6B64\u7C7B\u901A\u8D27/\u547D\u80FD/\u788E\u7247\u3002`,
+    `\u5FEB\u7167\u884C\u60C5\uFF1A${row.name} ${buyText} / ${sellText}${basePerDivine ? `\uFF081D\u2248${basePerDivine}${base.short}\uFF09` : ""}${row.updatedAt ? `\uFF0C\u66F4\u65B0\u4E8E ${row.updatedAt}` : ""}\u3002`
+  ];
+  if (health?.staleData) {
+    notes.push(`\u26A0 \u8BE5\u8D5B\u5B63\u901A\u8D27\u8868\u8DDD\u4ECA\u5DF2\u8D85\u8FC7 24 \u5C0F\u65F6\uFF08${health.dataUpdatedAt}\uFF09\uFF0C\u8BF7\u7559\u610F\u65F6\u6548\u3002`);
+  }
+  return {
+    game,
+    league,
+    leagueExplicit: Boolean(leagueExplicit),
+    channel: "currency_exchange",
+    source: "poecurrency.top",
+    total: listings.length,
+    returned: listings.length,
+    queryId: null,
+    url: "https://poecurrency.top/",
+    summary: `[\u901A\u8D27\u4EA4\u6613\u6240\xB7${row.category || "\u901A\u8D27"}] ${row.name} \xB7 ${buyText} / ${sellText}`,
+    notes,
+    exchange: {
+      ...pub,
+      baseSell: Number(baseSellVal.toFixed(4)),
+      baseUnit: base.unit,
+      baseCurrency: base.nameCn,
+      basePerDivine,
+      ...base.unit === "c" ? { chaosSell: Number(baseSellVal.toFixed(4)), chaosPerDivine: basePerDivine } : { exaltedSell: Number(baseSellVal.toFixed(4)), exaltedPerDivine: basePerDivine },
+      dataUpdatedAt: table.dataUpdatedAt ?? null,
+      dataAgeHours: ageHours,
+      staleData: Boolean(health?.staleData),
+      cached: Boolean(table.cached)
+    },
+    freshness: {
+      source: table.cached ? "cache" : "live",
+      fetchedAt: row.updatedAt ? (/* @__PURE__ */ new Date(`${String(row.updatedAt).replace(" ", "T")}+08:00`)).toISOString() : new Date(table.fetchedAt).toISOString(),
+      ageSec,
+      stale: Boolean(health?.staleData),
+      cacheMode: cacheMode || "prefer_cache",
+      historyCount: 0,
+      history: []
+    },
+    listings
+  };
+}
+async function tryRouteCurrencySearch({ game, league, leagueExplicit, args, cacheMode }) {
+  const needle = extractPureCurrencyCandidate(args);
+  if (!needle) return { matched: false, needle: null, suggestions: [], parent: null };
+  try {
+    const table = await loadCurrency({
+      game,
+      league,
+      refresh: cacheMode === "live"
+    });
+    const row = lookupCurrency(table, needle);
+    if (row) {
+      return {
+        matched: true,
+        needle,
+        payload: buildCurrencyExchangeResponse({
+          game,
+          league,
+          leagueExplicit,
+          table,
+          row,
+          cacheMode
+        })
+      };
+    }
+    return {
+      matched: false,
+      needle,
+      suggestions: suggestCurrency(table, needle, 3),
+      parent: parentHint(table, needle)
+    };
+  } catch {
+    return { matched: false, needle, suggestions: [], parent: null };
+  }
+}
+
+// src/my-market.mjs
+import fs6 from "node:fs";
+import path6 from "node:path";
 var FRAME_TYPES2 = {
   0: "normal",
   1: "magic",
@@ -43626,10 +44173,10 @@ function summarizeSalesHistory(rawEntries = [], { catalog, sinceTimestamp = null
 }
 var MyMarketCacheStore = class {
   constructor(cacheDir) {
-    this.root = path5.join(cacheDir, "my-market");
+    this.root = path6.join(cacheDir, "my-market");
   }
   filePath(game, league, accountName, mode) {
-    return path5.join(
+    return path6.join(
       this.root,
       slug2(game || "poe1"),
       slug2(league || "default"),
@@ -43638,9 +44185,9 @@ var MyMarketCacheStore = class {
   }
   lookup({ game, league, accountName, mode, maxAgeSec, nowMs = Date.now() }) {
     const file2 = this.filePath(game, league, accountName, mode);
-    if (!fs5.existsSync(file2)) return { found: false, fresh: false, ageSec: null, data: null };
+    if (!fs6.existsSync(file2)) return { found: false, fresh: false, ageSec: null, data: null };
     try {
-      const parsed = JSON.parse(fs5.readFileSync(file2, "utf8"));
+      const parsed = JSON.parse(fs6.readFileSync(file2, "utf8"));
       const fetchedMs = Date.parse(parsed?.fetchedAt || "");
       const ageSec = Number.isFinite(fetchedMs) ? Math.max(0, Math.round((nowMs - fetchedMs) / 1e3)) : null;
       const fresh = ageSec !== null && maxAgeSec > 0 && ageSec <= maxAgeSec;
@@ -43656,10 +44203,10 @@ var MyMarketCacheStore = class {
       fetchedAt: new Date(nowMs).toISOString(),
       payload
     };
-    fs5.mkdirSync(path5.dirname(file2), { recursive: true });
+    fs6.mkdirSync(path6.dirname(file2), { recursive: true });
     const tmp = `${file2}.tmp`;
-    fs5.writeFileSync(tmp, JSON.stringify(wrapped, null, 2), "utf8");
-    fs5.renameSync(tmp, file2);
+    fs6.writeFileSync(tmp, JSON.stringify(wrapped, null, 2), "utf8");
+    fs6.renameSync(tmp, file2);
     return wrapped;
   }
 };
@@ -43766,6 +44313,22 @@ function registerTools(server) {
       } = args;
       const isCn = cfg.baseUrl.includes("qq.com");
       const notes = [];
+      let currencyHint = null;
+      if (isCn) {
+        const routed = await tryRouteCurrencySearch({
+          game,
+          league,
+          leagueExplicit: Boolean(args.league),
+          args,
+          cacheMode: rawCacheMode
+        });
+        if (routed.matched && routed.payload) {
+          return json2(routed.payload);
+        }
+        if (routed.suggestions?.length || routed.parent) {
+          currencyHint = routed;
+        }
+      }
       if (isCn && input2.status === "online") {
         input2.status = "securable";
         notes.push('\u56FD\u670D\u4E0D\u652F\u6301 status="online"\uFF08\u4F1A\u8FD4\u56DE 0 \u6761\uFF09\uFF0C\u5DF2\u81EA\u52A8\u6539\u7528 securable\uFF08\u7ACB\u5373\u8D2D\u4E70\uFF09\u3002');
@@ -43797,7 +44360,8 @@ function registerTools(server) {
         sort: effectiveSort,
         maxAgeSec
       });
-      const canServeCache = cached4.found && cached4.entry && (cacheMode === "cache_only" || cacheMode === "prefer_cache" && cached4.fresh) && (!includeMods || cached4.entry.latest.listings.every((l) => Array.isArray(l.mods))) && cached4.entry.latest.listings.length >= Math.min(wanted, cached4.entry.latest.total || 0);
+      const minRequiredListings = cacheMode === "cache_only" ? 0 : Math.min(wanted, 5, cached4.entry?.latest?.total || 0);
+      const canServeCache = cached4.found && cached4.entry && (cacheMode === "cache_only" || cacheMode === "prefer_cache" && cached4.fresh) && (!includeMods || cached4.entry.latest.listings.every((l) => Array.isArray(l.mods))) && cached4.entry.latest.listings.length >= minRequiredListings;
       if (cacheMode === "cache_only" && !cached4.found) {
         return json2({
           game,
@@ -43869,6 +44433,16 @@ ${error63.message}`);
       const shareUrl = webUrl(cfg, league, code, game);
       const summaryText = summarizeQuery(built.query, catalog);
       const compactListings = details.map((entry) => compactResult(entry, { catalog, includeMods }));
+      if ((payload.total ?? 0) === 0 && currencyHint) {
+        if (currencyHint.suggestions?.length) {
+          notes.push(
+            `\u7F51\u9875\u5E02\u96C6\u65E0\u7ED3\u679C\uFF1B\u56FD\u670D\u901A\u8D27\u884C\u60C5\u5E93\u53D1\u73B0\u76F8\u8FD1\u540D\u79F0\uFF1A${currencyHint.suggestions.join("\u3001")}\uFF08\u53EF\u6539\u7528\u51C6\u786E\u540D\u79F0\u76F4\u63A5\u91CD\u67E5\uFF09\u3002`
+          );
+        }
+        if (currencyHint.parent?.note) {
+          notes.push(`\u901A\u8D27\u884C\u60C5\u5E93\u7236\u7269\u54C1\u53C2\u8003\uFF1A${currencyHint.parent.note}`);
+        }
+      }
       const stored = priceCache.record({
         game,
         league,
