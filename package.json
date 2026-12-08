@@ -34,5 +34,25 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ]
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "path-of-exile",
+    "poe",
+    "poe2",
+    "trade",
+    "trade-search",
+    "item-appraisal",
+    "tencent"
+  ],
+  "homepage": "https://github.com/seagoat/poe-trade-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seagoat/poe-trade-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/seagoat/poe-trade-mcp/issues"
   }
 }
