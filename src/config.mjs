@@ -2,16 +2,48 @@
 // Defaults live here; config.json (next to package.json) overrides them,
 // and a few environment variables override both.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, '..');
 
-/** Files that may contain the POESESSID, in priority order. */
+/** Shared copilot home, same one the PoE1 pipeline and the DSH host use. */
+function copilotHome() {
+  return process.env.POE_COPILOT_HOME || path.join(os.homedir(), '.poe-copilot');
+}
+
+/** pipelineRoot recorded in <home>/config.json by the bootstrap, if any. */
+function homePipelineRoot() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(copilotHome(), 'config.json'), 'utf8'));
+    return typeof raw.pipelineRoot === 'string' && raw.pipelineRoot.trim() ? raw.pipelineRoot.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Files that may contain the POESESSID, in priority order.
+ *
+ * The cookie belongs to the PoE1 pipeline: it is the component that receives a fresh
+ * POESESSID and writes it to <pipelineRoot>/session.txt. Every other consumer has to
+ * read exactly that file. These defaults used to be two absolute paths into one
+ * developer's Windows checkout, so on any other machine the trade tools reported "no
+ * valid credentials" while the pipeline beside them was happily authenticated.
+ */
 export const DEFAULT_SESSION_FILES = [
-  'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/poe1_cn/session.txt',
-  'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/cookie.txt'
+  ...new Set([
+    // Explicit pipeline location, then whatever the bootstrap recorded, then the
+    // default bootstrap location — all three point at the pipeline's own session.txt.
+    ...(process.env.POE_PIPELINE_ROOT ? [path.join(process.env.POE_PIPELINE_ROOT, 'session.txt')] : []),
+    ...(homePipelineRoot() ? [path.join(homePipelineRoot(), 'session.txt')] : []),
+    path.join(copilotHome(), 'repos', 'poe1cn-pipeline', 'session.txt'),
+    // Legacy developer checkouts, kept last so those setups keep working.
+    'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/poe1_cn/session.txt',
+    'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/cookie.txt'
+  ])
 ];
 
 const DEFAULTS = {
