@@ -40,6 +40,7 @@ export const DEFAULT_SESSION_FILES = [
     ...(process.env.POE_PIPELINE_ROOT ? [path.join(process.env.POE_PIPELINE_ROOT, 'session.txt')] : []),
     ...(homePipelineRoot() ? [path.join(homePipelineRoot(), 'session.txt')] : []),
     path.join(copilotHome(), 'repos', 'poe1cn-pipeline', 'session.txt'),
+    path.join(copilotHome(), 'session.txt'),
     // Legacy developer checkouts, kept last so those setups keep working.
     'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/poe1_cn/session.txt',
     'E:/worksrc/PathOfBuildingCommunity/_bdanalysis/cookie.txt'
